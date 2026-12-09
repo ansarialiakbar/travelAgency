@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
     apiRequest<{ status: "ok"; user: AuthUser }>("/auth/me")
       .then((res) => {
         if (active && res.user.role === "admin") {
-          router.replace("/admin");
+          router.replace("/admin/dashboard");
         }
       })
       .catch(() => {
@@ -63,7 +63,7 @@ export default function AdminLoginPage() {
         method: "POST",
         body: JSON.stringify(parsed.data),
       });
-      router.replace("/admin");
+      router.replace("/admin/dashboard");
     } catch (err) {
       setError(
         err instanceof ApiError

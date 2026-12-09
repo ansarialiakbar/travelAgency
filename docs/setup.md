@@ -61,7 +61,7 @@ The Next.js application runs on `http://localhost:3000`:
 - **Packages**: `http://localhost:3000/packages` and `http://localhost:3000/packages/<slug>`
 - **About & Contact**: `http://localhost:3000/about` and `http://localhost:3000/contact`
 - **Admin login**: `http://localhost:3000/admin/login`
-- **Admin dashboard**: `http://localhost:3000/admin`
+- **Admin dashboard**: `http://localhost:3000/admin/dashboard` (and `/admin`)
 - **API proxy**: Requests to `/api/v1/*` are forwarded to `BACKEND_INTERNAL_URL` (defaults to `http://localhost:4000`) via `next.config.ts` rewrites.
 
 ### Available Frontend Scripts
