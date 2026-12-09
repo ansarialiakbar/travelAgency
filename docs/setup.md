@@ -30,7 +30,7 @@ The Next.js app runs on `http://localhost:3000`.
 cd backend
 npm install
 cp .env.example .env
-# Update DATABASE_URL in .env to match your PostgreSQL instance
+# Update DATABASE_URL and SESSION_SECRET in .env
 npm run db:migrate
 npm run db:seed
 npm run dev
