@@ -4,6 +4,7 @@ import helmet from "helmet";
 import { testDatabaseConnection } from "./config/db";
 import { env } from "./config/env";
 import { sessionMiddleware } from "./config/session";
+import { csrfProtection } from "./middleware/csrf.middleware";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
 import { v1Router } from "./routes/v1.routes";
 
@@ -46,6 +47,7 @@ app.get("/api/v1/health", async (_req, res) => {
 });
 
 app.use(sessionMiddleware);
+app.use(csrfProtection);
 app.use("/api/v1", v1Router);
 
 app.use(notFoundHandler);

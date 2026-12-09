@@ -45,6 +45,7 @@ curl http://localhost:4000/api/v1/health
 - `npm run db:rollback` — Rolls back latest migration batch
 - `npm run db:status` — Checks migration status
 - `npm run db:seed` — Runs idempotent seed files
+- `npm run admin:create` — Secure CLI script to create an initial owner/admin account (`--name "..." --email "..." --password "..."`)
 
 ## 2. Frontend Setup (`frontend/`)
 

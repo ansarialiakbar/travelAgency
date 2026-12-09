@@ -35,28 +35,28 @@ export async function requireAuth(
   }
 }
 
-export function requireAdmin(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
-  if (!req.currentUser) {
-    res.status(401).json({
-      success: false,
-      message: "Authentication required",
-      errors: {},
-    });
-    return;
-  }
+export function requireRole(...allowedRoles: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.currentUser) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required",
+        errors: {},
+      });
+      return;
+    }
 
-  if (req.currentUser.role !== "admin") {
-    res.status(403).json({
-      success: false,
-      message: "Admin privileges required",
-      errors: {},
-    });
-    return;
-  }
+    if (!allowedRoles.includes(req.currentUser.role)) {
+      res.status(403).json({
+        success: false,
+        message: "Insufficient role permissions",
+        errors: {},
+      });
+      return;
+    }
 
-  next();
+    next();
+  };
 }
+
+export const requireAdmin = requireRole("admin");

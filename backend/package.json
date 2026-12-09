@@ -12,7 +12,8 @@
     "db:migrate": "tsx src/db/migrate.ts latest",
     "db:rollback": "tsx src/db/migrate.ts rollback",
     "db:status": "tsx src/db/migrate.ts status",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "admin:create": "tsx src/scripts/create-admin.ts"
   },
   "dependencies": {
     "argon2": "^0.45.2",

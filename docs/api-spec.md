@@ -86,8 +86,12 @@ Submits a public trip enquiry (rate-limited: 15 requests per 15 minutes per IP).
 
 ## Admin Endpoints (`/auth` & `/admin/*`)
 
-Authentication uses **PostgreSQL-backed HTTP-only cookies** (`ew_sid`).
-- `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
+Authentication uses **PostgreSQL-backed HTTP-only cookies** (`ew_sid`) with CSRF protection (`Sec-Fetch-Site`, `Origin`/`Referer` verification, and optional `X-CSRF-Token`).
+- `POST /auth/login` — Rate-limited login; regenerates session ID, stores `userId`, `role`, and `csrfToken` in PostgreSQL `sessions`
+- `POST /auth/logout` — Destroys PostgreSQL session and clears `ew_sid` cookie
+- `GET /auth/me` — Returns active authenticated admin profile (no `password_hash`)
+- `GET /auth/csrf-token` — Returns session-bound `csrfToken` for `X-CSRF-Token` header
+- `POST /auth/change-password` — Verifies current password via Argon2id, hashes new password, revokes other active sessions, and regenerates session ID
 - `GET/POST/PATCH/DELETE /admin/destinations`
 - `GET/POST/PATCH/DELETE /admin/packages`
 - `GET/POST/PATCH/DELETE /admin/testimonials`

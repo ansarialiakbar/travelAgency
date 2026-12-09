@@ -60,3 +60,41 @@ export async function getActiveUserById(
 
   return user ? toAuthenticatedUser(user) : null;
 }
+
+export async function changeUserPassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+  currentSessionId?: string
+): Promise<void> {
+  const user = await db<UserRow>("users")
+    .where({ id: userId, is_active: true })
+    .first("id", "password_hash");
+
+  if (!user) {
+    throw new AppError("Account not found or inactive", 401);
+  }
+
+  const matches = await argon2.verify(user.password_hash, currentPassword);
+  if (!matches) {
+    throw new AppError("Current password is incorrect", 401);
+  }
+
+  const newHash = await argon2.hash(newPassword, {
+    type: argon2.argon2id,
+  });
+
+  await db.transaction(async (trx) => {
+    await trx("users").where({ id: userId }).update({
+      password_hash: newHash,
+      updated_at: new Date(),
+    });
+
+    // Revoke any other active sessions for this user when password changes
+    const query = trx("sessions").whereRaw("(sess->>'userId') = ?", [userId]);
+    if (currentSessionId) {
+      query.andWhereNot("sid", currentSessionId);
+    }
+    await query.del();
+  });
+}
