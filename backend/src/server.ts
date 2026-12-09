@@ -1,4 +1,5 @@
 import { app } from "./app";
+import { closeDatabaseConnection } from "./config/db";
 import { env } from "./config/env";
 
 const server = app.listen(env.PORT, () => {
@@ -9,8 +10,9 @@ const server = app.listen(env.PORT, () => {
 
 function shutdown(signal: string): void {
   console.log(`Received ${signal}. Shutting down server...`);
-  server.close(() => {
-    console.log("HTTP server closed.");
+  server.close(async () => {
+    await closeDatabaseConnection();
+    console.log("HTTP server and database pool closed.");
     process.exit(0);
   });
 }

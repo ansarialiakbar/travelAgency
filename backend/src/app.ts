@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import { testDatabaseConnection } from "./config/db";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
 
@@ -15,13 +16,26 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 
-app.get("/api/v1/health", (_req, res) => {
-  res.status(200).json({
-    status: "ok",
-    service: "exploreworld-backend",
-    environment: env.NODE_ENV,
-    timestamp: new Date().toISOString(),
-  });
+app.get("/api/v1/health", async (_req, res) => {
+  try {
+    await testDatabaseConnection();
+    res.status(200).json({
+      status: "ok",
+      service: "exploreworld-backend",
+      environment: env.NODE_ENV,
+      database: "connected",
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("[Health Check] Database error:", err);
+    res.status(503).json({
+      status: "error",
+      service: "exploreworld-backend",
+      environment: env.NODE_ENV,
+      database: "disconnected",
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 app.use(notFoundHandler);
