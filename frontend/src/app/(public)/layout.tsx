@@ -1,15 +1,15 @@
 import { Suspense, type ReactNode } from "react";
-import { getPublicSettings } from "@/lib/public-api";
+import { fetchPublicSettings } from "@/lib/public-api";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
 
 async function DynamicNavbar() {
-  const settings = await getPublicSettings();
+  const { settings } = await fetchPublicSettings();
   return <Navbar agencyName={settings.agencyName} />;
 }
 
 async function DynamicFooter() {
-  const settings = await getPublicSettings();
+  const { settings } = await fetchPublicSettings();
   return <Footer settings={settings} />;
 }
 

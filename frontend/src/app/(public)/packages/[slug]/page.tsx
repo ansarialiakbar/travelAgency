@@ -1,16 +1,50 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, Clock, MapPin, X } from "lucide-react";
 import {
-  getPublicDestinations,
-  getPublicPackageBySlug,
-  getPublicSettings,
+  fetchPublicDestinations,
+  fetchPublicPackageBySlug,
+  fetchPublicSettings,
 } from "@/lib/public-api";
 import { buildPackageEnquiryMessage } from "@/lib/whatsapp";
 import { EnquiryForm } from "@/components/ui/enquiry-form";
+import {
+  CardGridSkeleton,
+  PublicErrorState,
+} from "@/components/ui/public-states";
 import { WhatsAppButton } from "@/components/ui/whatsapp-button";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const result = await fetchPublicPackageBySlug(slug);
+
+  if (!result.ok || !result.pkg) {
+    return {
+      title: "Tour Package",
+    };
+  }
+
+  const pkg = result.pkg;
+  return {
+    title: `${pkg.name} (${pkg.duration})`,
+    description: pkg.shortDescription ?? pkg.description,
+    openGraph: {
+      title: `${pkg.name} | ExploreWorld Travels`,
+      description: pkg.shortDescription ?? pkg.description,
+      images: [{ url: pkg.imageUrl, alt: pkg.imageAlt }],
+    },
+    alternates: {
+      canonical: `/packages/${pkg.slug}`,
+    },
+  };
+}
 
 async function PackageDetailContent({
   params,
@@ -18,15 +52,29 @@ async function PackageDetailContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [pkg, destinations, settings] = await Promise.all([
-    getPublicPackageBySlug(slug),
-    getPublicDestinations(),
-    getPublicSettings(),
+  const [pkgRes, destinationsRes, settingsRes] = await Promise.all([
+    fetchPublicPackageBySlug(slug),
+    fetchPublicDestinations(),
+    fetchPublicSettings(),
   ]);
 
-  if (!pkg) {
+  if (pkgRes.notFound) {
     notFound();
   }
+
+  if (!pkgRes.ok || !pkgRes.pkg) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+        <PublicErrorState
+          title="Could not load tour package"
+          message={pkgRes.error ?? "Please try again shortly."}
+        />
+      </div>
+    );
+  }
+
+  const pkg = pkgRes.pkg;
+  const settings = settingsRes.settings;
 
   const whatsappMessage = buildPackageEnquiryMessage(
     pkg.name,
@@ -39,11 +87,11 @@ async function PackageDetailContent({
     <div className="bg-canvas pb-16">
       <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
         <Link
-          href="/#packages"
+          href="/packages"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-dark hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to Tour Packages
+          Back to All Tour Packages
         </Link>
 
         {/* Hero Summary */}
@@ -62,10 +110,20 @@ async function PackageDetailContent({
           <div className="flex flex-col justify-between lg:col-span-6">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-soft px-3 py-1 text-xs font-semibold text-teal-dark">
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  {pkg.destinationName}
-                </span>
+                {pkg.destination ? (
+                  <Link
+                    href={`/destinations/${pkg.destination.slug}`}
+                    className="inline-flex items-center gap-1 rounded-full bg-teal-soft px-3 py-1 text-xs font-semibold text-teal-dark hover:bg-teal hover:text-white transition-colors"
+                  >
+                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    {pkg.destination.name} ({pkg.destination.country})
+                  </Link>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-soft px-3 py-1 text-xs font-semibold text-teal-dark">
+                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    {pkg.destinationName}
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-3 py-1 text-xs font-medium text-ink-muted border border-border-subtle">
                   <Clock className="h-3.5 w-3.5 text-teal-dark" aria-hidden="true" />
                   {pkg.duration}
@@ -73,11 +131,11 @@ async function PackageDetailContent({
               </div>
 
               <h1 className="mt-3 text-2xl font-bold tracking-tight text-navy sm:text-3xl">
-                {pkg.name}
+                {pkg.title ?? pkg.name}
               </h1>
 
               <p className="mt-3 text-base leading-relaxed text-ink">
-                {pkg.description}
+                {pkg.fullDescription ?? pkg.description}
               </p>
 
               {pkg.highlights.length > 0 && (
@@ -173,22 +231,11 @@ async function PackageDetailContent({
                 )}
               </div>
             )}
-
-            {pkg.itinerary.length === 0 &&
-              pkg.inclusions.length === 0 &&
-              pkg.exclusions.length === 0 && (
-                <div className="rounded-2xl border border-border-subtle bg-surface p-6 text-sm text-ink-muted">
-                  Custom day-by-day plans, hotel categories, and flight options
-                  for <strong>{pkg.name}</strong> are tailored to your travel
-                  dates. Submit the enquiry form or message us on WhatsApp to
-                  receive the complete itinerary.
-                </div>
-              )}
           </div>
 
           <div className="lg:col-span-5">
             <EnquiryForm
-              destinations={destinations}
+              destinations={destinationsRes.destinations}
               defaultDestination={pkg.destinationName}
               packageId={pkg.id}
               packageName={pkg.name}
@@ -210,8 +257,8 @@ export default function PackageDetailPage({
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-7xl px-4 py-16 text-sm text-ink-muted sm:px-6 lg:px-8">
-          Loading package details...
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <CardGridSkeleton columns={2} count={2} />
         </div>
       }
     >

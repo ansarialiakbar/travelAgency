@@ -28,10 +28,10 @@ export const SITE_CONFIG = {
   demoNotice:
     "Illustrative Demo Content: Package prices, sample itineraries, testimonials, and contact details are fictional examples for portfolio demonstration and are subject to confirmation.",
   navLinks: [
-    { label: "Home", href: "/#home" },
-    { label: "Destinations", href: "/#destinations" },
-    { label: "Tour Packages", href: "/#packages" },
-    { label: "About Us", href: "/#about" },
-    { label: "Contact", href: "/#contact" },
+    { label: "Home", href: "/" },
+    { label: "Destinations", href: "/destinations" },
+    { label: "Tour Packages", href: "/packages" },
+    { label: "About Us", href: "/about" },
+    { label: "Contact", href: "/contact" },
   ] satisfies NavLink[],
 } as const;

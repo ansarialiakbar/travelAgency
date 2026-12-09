@@ -25,6 +25,12 @@ export function DestinationCard({ destination }: DestinationCardProps) {
           <MapPin className="h-3 w-3 text-teal-soft" aria-hidden="true" />
           {destination.country}
         </span>
+        {destination.packageCount !== undefined && destination.packageCount > 0 && (
+          <span className="absolute right-3 top-3 rounded-full bg-surface/90 px-2.5 py-1 text-[11px] font-semibold text-navy shadow-xs">
+            {destination.packageCount}{" "}
+            {destination.packageCount === 1 ? "Package" : "Packages"}
+          </span>
+        )}
       </Link>
 
       <div className="flex flex-1 flex-col p-5">

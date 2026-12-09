@@ -312,8 +312,32 @@ export async function listAdminPackages(
     query.where("packages.destination_id", filters.destinationId);
   }
 
-  const rows = await query;
-  return rows.map((row) => mapPackageRow(row));
+  const [rows, itineraryRows] = await Promise.all([
+    query,
+    db("package_itineraries")
+      .orderBy("day_number", "asc")
+      .select("package_id", "day_number", "title", "description", "image_url"),
+  ]);
+
+  const itinerariesByPkg = new Map<string, ItineraryItem[]>();
+  for (const item of itineraryRows) {
+    const list = itinerariesByPkg.get(item.package_id) ?? [];
+    list.push({
+      day: item.day_number,
+      title: item.title,
+      description: item.description,
+      imageUrl: item.image_url,
+    });
+    itinerariesByPkg.set(item.package_id, list);
+  }
+
+  return rows.map((row) => {
+    const normalized = itinerariesByPkg.get(row.id);
+    return mapPackageRow(
+      row,
+      normalized && normalized.length > 0 ? normalized : undefined
+    );
+  });
 }
 
 export async function getAdminPackageById(id: string): Promise<PackageDto> {
@@ -332,7 +356,23 @@ export async function getAdminPackageById(id: string): Promise<PackageDto> {
   if (!row) {
     throw new AppError("Tour package not found", 404);
   }
-  return mapPackageRow(row);
+
+  const itineraryRows = await db("package_itineraries")
+    .where({ package_id: row.id })
+    .orderBy("day_number", "asc")
+    .select("day_number", "title", "description", "image_url");
+
+  const normalized =
+    itineraryRows.length > 0
+      ? itineraryRows.map((item) => ({
+          day: item.day_number,
+          title: item.title,
+          description: item.description,
+          imageUrl: item.image_url,
+        }))
+      : undefined;
+
+  return mapPackageRow(row, normalized);
 }
 
 export async function createPackage(

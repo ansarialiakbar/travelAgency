@@ -9,9 +9,32 @@ const inter = Inter({
   display: "swap",
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: `${SITE_CONFIG.agencyName} | ${SITE_CONFIG.tagline}`,
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: `${SITE_CONFIG.agencyName} | ${SITE_CONFIG.tagline}`,
+    template: `%s | ${SITE_CONFIG.agencyName}`,
+  },
   description: SITE_CONFIG.description,
+  openGraph: {
+    type: "website",
+    siteName: SITE_CONFIG.agencyName,
+    title: `${SITE_CONFIG.agencyName} | ${SITE_CONFIG.tagline}`,
+    description: SITE_CONFIG.description,
+    images: [
+      {
+        url: "/images/hero-destination.jpg",
+        width: 1600,
+        height: 900,
+        alt: `${SITE_CONFIG.agencyName} - ${SITE_CONFIG.tagline}`,
+      },
+    ],
+  },
+  alternates: {
+    canonical: "/",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

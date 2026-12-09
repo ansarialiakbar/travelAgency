@@ -1,8 +1,14 @@
 import { Info, Quote, Star } from "lucide-react";
-import { getPublicTestimonials } from "@/lib/public-api";
+import { fetchPublicTestimonials } from "@/lib/public-api";
+import {
+  PublicEmptyState,
+  PublicErrorState,
+} from "@/components/ui/public-states";
 
 export async function TestimonialsSection() {
-  const testimonials = await getPublicTestimonials({ featured: true });
+  const { ok, testimonials, error } = await fetchPublicTestimonials({
+    featured: true,
+  });
 
   return (
     <section className="bg-canvas py-16 sm:py-20">
@@ -27,42 +33,56 @@ export async function TestimonialsSection() {
           </span>
         </div>
 
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {testimonials.map((item) => (
-            <article
-              key={item.id}
-              className="flex flex-col justify-between rounded-xl border border-border-subtle bg-surface p-6 shadow-xs"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <Quote className="h-6 w-6 text-teal/60" aria-hidden="true" />
-                  <div
-                    className="flex items-center gap-0.5 text-amber-500"
-                    aria-label={`${item.rating} out of 5 stars`}
-                  >
-                    {Array.from({ length: item.rating }).map((_, idx) => (
-                      <Star
-                        key={idx}
-                        className="h-4 w-4 fill-current"
-                        aria-hidden="true"
-                      />
-                    ))}
+        <div className="mt-10">
+          {!ok ? (
+            <PublicErrorState
+              title="Could not load testimonials"
+              message={error ?? "Please try again shortly."}
+            />
+          ) : testimonials.length === 0 ? (
+            <PublicEmptyState
+              title="No traveller stories published yet"
+              description="Check back soon for holiday stories from our travellers."
+            />
+          ) : (
+            <div className="grid gap-6 md:grid-cols-3">
+              {testimonials.map((item) => (
+                <article
+                  key={item.id}
+                  className="flex flex-col justify-between rounded-xl border border-border-subtle bg-surface p-6 shadow-xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <Quote className="h-6 w-6 text-teal/60" aria-hidden="true" />
+                      <div
+                        className="flex items-center gap-0.5 text-amber-500"
+                        aria-label={`${item.rating} out of 5 stars`}
+                      >
+                        {Array.from({ length: item.rating }).map((_, idx) => (
+                          <Star
+                            key={idx}
+                            className="h-4 w-4 fill-current"
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <p className="mt-4 text-sm leading-relaxed text-ink">
+                      &ldquo;{item.quote}&rdquo;
+                    </p>
                   </div>
-                </div>
 
-                <p className="mt-4 text-sm leading-relaxed text-ink">
-                  &ldquo;{item.quote}&rdquo;
-                </p>
-              </div>
-
-              <div className="mt-6 border-t border-border-subtle pt-4">
-                <p className="text-sm font-bold text-navy">{item.name}</p>
-                <p className="text-xs text-ink-muted">
-                  {item.location} &bull; {item.trip}
-                </p>
-              </div>
-            </article>
-          ))}
+                  <div className="mt-6 border-t border-border-subtle pt-4">
+                    <p className="text-sm font-bold text-navy">{item.name}</p>
+                    <p className="text-xs text-ink-muted">
+                      {item.location} &bull; {item.trip}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>

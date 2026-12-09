@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, MessageCircle } from "lucide-react";
-import { DESTINATIONS } from "@/data/destinations";
 import { ApiError, apiRequest } from "@/lib/api";
 import { SITE_CONFIG } from "@/lib/config";
 import {
@@ -125,10 +124,11 @@ export function EnquiryForm({
     null
   );
 
-  const destinationOptions =
-    destinations && destinations.length > 0
-      ? destinations.map((d) => ({ id: d.id, name: d.name, country: d.country }))
-      : DESTINATIONS.map((d) => ({ id: d.id, name: d.name, country: d.country }));
+  const destinationOptions = (destinations ?? []).map((d) => ({
+    id: d.id,
+    name: d.name,
+    country: d.country,
+  }));
 
   const handleFieldChange = (field: keyof EnquiryFormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));

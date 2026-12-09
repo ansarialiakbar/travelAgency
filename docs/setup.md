@@ -57,8 +57,9 @@ npm run dev
 
 The Next.js application runs on `http://localhost:3000`:
 - **Public website**: `http://localhost:3000`
-- **Destination detail**: `http://localhost:3000/destinations/<slug>`
-- **Package detail**: `http://localhost:3000/packages/<slug>`
+- **Destinations**: `http://localhost:3000/destinations` and `http://localhost:3000/destinations/<slug>`
+- **Packages**: `http://localhost:3000/packages` and `http://localhost:3000/packages/<slug>`
+- **About & Contact**: `http://localhost:3000/about` and `http://localhost:3000/contact`
 - **Admin login**: `http://localhost:3000/admin/login`
 - **Admin dashboard**: `http://localhost:3000/admin`
 - **API proxy**: Requests to `/api/v1/*` are forwarded to `BACKEND_INTERNAL_URL` (defaults to `http://localhost:4000`) via `next.config.ts` rewrites.

@@ -1,9 +1,7 @@
-import { TESTIMONIALS } from "@/data/agency";
-import { DESTINATIONS } from "@/data/destinations";
-import { TOUR_PACKAGES } from "@/data/packages";
 import { SITE_CONFIG } from "@/lib/config";
 import type {
   DestinationRecord,
+  PaginationMeta,
   SiteSettingsRecord,
   TestimonialRecord,
   TourPackageRecord,
@@ -13,23 +11,67 @@ const BACKEND_API_BASE = `${
   process.env.BACKEND_INTERNAL_URL || "http://localhost:4000"
 }/api/v1`;
 
-async function fetchPublicJson<T>(path: string): Promise<T | null> {
+interface ApiEnvelope<T, M = Record<string, unknown>> {
+  success?: boolean;
+  message?: string;
+  data?: T;
+  meta?: M;
+}
+
+type FetchOutcome<T, M = Record<string, unknown>> =
+  | { ok: true; status: number; data: T; meta: M }
+  | { ok: false; status: number; error: string };
+
+async function fetchPublicEndpoint<T, M = Record<string, unknown>>(
+  path: string
+): Promise<FetchOutcome<T, M>> {
   try {
     const response = await fetch(`${BACKEND_API_BASE}${path}`, {
       cache: "no-store",
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(5000),
     });
+
+    const payload = (await response.json().catch(() => null)) as ApiEnvelope<
+      T,
+      M
+    > | null;
+
     if (!response.ok) {
-      return null;
+      return {
+        ok: false,
+        status: response.status,
+        error:
+          payload?.message ||
+          `Unable to load content right now (HTTP ${response.status}).`,
+      };
     }
-    return (await response.json()) as T;
+
+    if (!payload || payload.data === undefined) {
+      return {
+        ok: false,
+        status: response.status,
+        error: "Unexpected API response format.",
+      };
+    }
+
+    return {
+      ok: true,
+      status: response.status,
+      data: payload.data,
+      meta: (payload.meta ?? {}) as M,
+    };
   } catch {
-    return null;
+    return {
+      ok: false,
+      status: 0,
+      error:
+        "Could not connect to the ExploreWorld API server. Please try again.",
+    };
   }
 }
 
-export const FALLBACK_SETTINGS: SiteSettingsRecord = {
-  id: "fallback",
+export const DEFAULT_SHELL_SETTINGS: SiteSettingsRecord = {
+  id: "default",
   key: "general",
   agencyName: SITE_CONFIG.agencyName,
   tagline: SITE_CONFIG.tagline,
@@ -39,173 +81,182 @@ export const FALLBACK_SETTINGS: SiteSettingsRecord = {
   email: SITE_CONFIG.demoContact.email,
   address: SITE_CONFIG.demoContact.address,
   businessHours: SITE_CONFIG.demoContact.hours,
-  demoNotice: SITE_CONFIG.demoNotice,
+  aboutDescription: null,
+  heroTitle: null,
+  heroDescription: null,
+  socialLinks: {},
+  demoNotice: null,
   updatedAt: "",
 };
 
-const FALLBACK_DESTINATIONS: DestinationRecord[] = DESTINATIONS.map((d, idx) => ({
-  id: d.id,
-  slug: d.id,
-  name: d.name,
-  country: d.country,
-  tagline: d.tagline,
-  description: d.description,
-  imageUrl: d.image,
-  imagePublicId: null,
-  imageAlt: d.imageAlt,
-  startingPrice: 0,
-  startingPriceLabel: d.startingPriceLabel,
-  isFeatured: true,
-  isActive: true,
-  displayOrder: idx + 1,
-  createdAt: "",
-  updatedAt: "",
-}));
+export async function fetchPublicSettings(): Promise<{
+  ok: boolean;
+  settings: SiteSettingsRecord;
+  error?: string;
+}> {
+  const result = await fetchPublicEndpoint<SiteSettingsRecord>(
+    "/settings/public"
+  );
 
-const FALLBACK_PACKAGES: TourPackageRecord[] = TOUR_PACKAGES.map((p, idx) => ({
-  id: p.id,
-  destinationId: null,
-  slug: p.slug,
-  name: p.name,
-  destinationName: p.destination,
-  duration: p.duration,
-  startingPrice: p.startingPrice,
-  priceDisplay: p.priceDisplay,
-  description: p.description,
-  highlights: p.highlights,
-  itinerary: [],
-  inclusions: [],
-  exclusions: [],
-  imageUrl: p.image,
-  imagePublicId: null,
-  imageAlt: p.imageAlt,
-  isFeatured: true,
-  isActive: true,
-  displayOrder: idx + 1,
-  createdAt: "",
-  updatedAt: "",
-}));
-
-const FALLBACK_TESTIMONIALS: TestimonialRecord[] = TESTIMONIALS.map((t, idx) => ({
-  id: t.id,
-  name: t.name,
-  location: t.location,
-  trip: t.trip,
-  quote: t.quote,
-  rating: t.rating,
-  isFeatured: true,
-  isActive: true,
-  displayOrder: idx + 1,
-  createdAt: "",
-  updatedAt: "",
-}));
-
-export async function getPublicSettings(): Promise<SiteSettingsRecord> {
-  const res = await fetchPublicJson<{
-    success?: boolean;
-    data?: SiteSettingsRecord;
-    settings?: SiteSettingsRecord;
-  }>("/settings/public");
-
-  return res?.data ?? res?.settings ?? FALLBACK_SETTINGS;
-}
-
-export async function getPublicDestinations(options?: {
-  featured?: boolean;
-}): Promise<DestinationRecord[]> {
-  const query = options?.featured ? "?featured=true" : "";
-  const res = await fetchPublicJson<{
-    success?: boolean;
-    data?: DestinationRecord[];
-    destinations?: DestinationRecord[];
-  }>(`/destinations${query}`);
-
-  return res?.data ?? res?.destinations ?? FALLBACK_DESTINATIONS;
-}
-
-export async function getPublicDestinationBySlug(slug: string): Promise<{
-  destination: DestinationRecord;
-  packages: TourPackageRecord[];
-} | null> {
-  const res = await fetchPublicJson<{
-    success?: boolean;
-    data?: {
-      destination: DestinationRecord;
-      packages: TourPackageRecord[];
-    };
-    destination?: DestinationRecord;
-    packages?: TourPackageRecord[];
-  }>(`/destinations/${encodeURIComponent(slug)}`);
-
-  if (res?.data?.destination) {
+  if (!result.ok) {
     return {
-      destination: res.data.destination,
-      packages: res.data.packages ?? [],
+      ok: false,
+      settings: DEFAULT_SHELL_SETTINGS,
+      error: result.error,
     };
   }
-
-  if (res?.destination) {
-    return { destination: res.destination, packages: res.packages ?? [] };
-  }
-
-  const fallbackDest = FALLBACK_DESTINATIONS.find((d) => d.slug === slug);
-  if (!fallbackDest) return null;
 
   return {
-    destination: fallbackDest,
-    packages: FALLBACK_PACKAGES.filter(
-      (p) => p.destinationName.toLowerCase() === fallbackDest.name.toLowerCase()
-    ),
+    ok: true,
+    settings: result.data,
   };
 }
 
-export async function getPublicPackages(options?: {
+export async function fetchPublicDestinations(options?: {
+  featured?: boolean;
+}): Promise<{
+  ok: boolean;
+  destinations: DestinationRecord[];
+  error?: string;
+}> {
+  const query = options?.featured ? "?featured=true" : "";
+  const result = await fetchPublicEndpoint<DestinationRecord[]>(
+    `/destinations${query}`
+  );
+
+  if (!result.ok) {
+    return { ok: false, destinations: [], error: result.error };
+  }
+
+  return { ok: true, destinations: result.data };
+}
+
+export async function fetchPublicDestinationBySlug(slug: string): Promise<{
+  ok: boolean;
+  notFound: boolean;
+  destination: DestinationRecord | null;
+  packages: TourPackageRecord[];
+  error?: string;
+}> {
+  const result = await fetchPublicEndpoint<{
+    destination: DestinationRecord;
+    packages: TourPackageRecord[];
+  }>(`/destinations/${encodeURIComponent(slug)}`);
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      notFound: result.status === 404,
+      destination: null,
+      packages: [],
+      error: result.error,
+    };
+  }
+
+  return {
+    ok: true,
+    notFound: false,
+    destination: result.data.destination,
+    packages: result.data.packages ?? [],
+  };
+}
+
+export async function fetchPublicPackages(options?: {
   featured?: boolean;
   destination?: string;
-}): Promise<TourPackageRecord[]> {
+  search?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  page?: number;
+  limit?: number;
+}): Promise<{
+  ok: boolean;
+  packages: TourPackageRecord[];
+  meta: PaginationMeta;
+  error?: string;
+}> {
   const params = new URLSearchParams();
-  if (options?.featured) params.set("featured", "true");
+  if (options?.featured !== undefined)
+    params.set("featured", String(options.featured));
   if (options?.destination) params.set("destination", options.destination);
+  if (options?.search) params.set("search", options.search);
+  if (options?.minPrice !== undefined)
+    params.set("minPrice", String(options.minPrice));
+  if (options?.maxPrice !== undefined)
+    params.set("maxPrice", String(options.maxPrice));
+  if (options?.page !== undefined) params.set("page", String(options.page));
+  if (options?.limit !== undefined) params.set("limit", String(options.limit));
+
   const query = params.toString() ? `?${params.toString()}` : "";
+  const result = await fetchPublicEndpoint<TourPackageRecord[], PaginationMeta>(
+    `/packages${query}`
+  );
 
-  const res = await fetchPublicJson<{
-    success?: boolean;
-    data?: TourPackageRecord[];
-    packages?: TourPackageRecord[];
-  }>(`/packages${query}`);
+  const fallbackMeta: PaginationMeta = {
+    page: options?.page ?? 1,
+    limit: options?.limit ?? 20,
+    total: 0,
+    totalPages: 1,
+  };
 
-  return res?.data ?? res?.packages ?? FALLBACK_PACKAGES;
-}
-
-export async function getPublicPackageBySlug(
-  slug: string
-): Promise<TourPackageRecord | null> {
-  const res = await fetchPublicJson<{
-    success?: boolean;
-    data?: TourPackageRecord;
-    package?: TourPackageRecord;
-  }>(`/packages/${encodeURIComponent(slug)}`);
-
-  if (res?.data) {
-    return res.data;
+  if (!result.ok) {
+    return {
+      ok: false,
+      packages: [],
+      meta: fallbackMeta,
+      error: result.error,
+    };
   }
 
-  if (res?.package) {
-    return res.package;
-  }
-
-  return FALLBACK_PACKAGES.find((p) => p.slug === slug) ?? null;
+  return {
+    ok: true,
+    packages: result.data,
+    meta: {
+      page: result.meta.page ?? fallbackMeta.page,
+      limit: result.meta.limit ?? fallbackMeta.limit,
+      total: result.meta.total ?? result.data.length,
+      totalPages: result.meta.totalPages ?? 1,
+    },
+  };
 }
 
-export async function getPublicTestimonials(options?: {
+export async function fetchPublicPackageBySlug(slug: string): Promise<{
+  ok: boolean;
+  notFound: boolean;
+  pkg: TourPackageRecord | null;
+  error?: string;
+}> {
+  const result = await fetchPublicEndpoint<TourPackageRecord>(
+    `/packages/${encodeURIComponent(slug)}`
+  );
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      notFound: result.status === 404,
+      pkg: null,
+      error: result.error,
+    };
+  }
+
+  return { ok: true, notFound: false, pkg: result.data };
+}
+
+export async function fetchPublicTestimonials(options?: {
   featured?: boolean;
-}): Promise<TestimonialRecord[]> {
+}): Promise<{
+  ok: boolean;
+  testimonials: TestimonialRecord[];
+  error?: string;
+}> {
   const query = options?.featured ? "?featured=true" : "";
-  const res = await fetchPublicJson<{
-    success?: boolean;
-    data?: TestimonialRecord[];
-    testimonials?: TestimonialRecord[];
-  }>(`/testimonials${query}`);
+  const result = await fetchPublicEndpoint<TestimonialRecord[]>(
+    `/testimonials${query}`
+  );
 
-  return res?.data ?? res?.testimonials ?? FALLBACK_TESTIMONIALS;
+  if (!result.ok) {
+    return { ok: false, testimonials: [], error: result.error };
+  }
+
+  return { ok: true, testimonials: result.data };
 }

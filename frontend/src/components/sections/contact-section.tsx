@@ -1,14 +1,16 @@
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
-import { getPublicDestinations, getPublicSettings } from "@/lib/public-api";
+import { fetchPublicDestinations, fetchPublicSettings } from "@/lib/public-api";
 import { buildGeneralQuoteMessage } from "@/lib/whatsapp";
 import { EnquiryForm } from "@/components/ui/enquiry-form";
 import { WhatsAppButton } from "@/components/ui/whatsapp-button";
 
 export async function ContactSection() {
-  const [settings, destinations] = await Promise.all([
-    getPublicSettings(),
-    getPublicDestinations(),
+  const [settingsRes, destinationsRes] = await Promise.all([
+    fetchPublicSettings(),
+    fetchPublicDestinations(),
   ]);
+
+  const settings = settingsRes.settings;
 
   return (
     <section
@@ -85,7 +87,7 @@ export async function ContactSection() {
           {/* Right Column: Validated Enquiry Form + WhatsApp */}
           <div className="lg:col-span-7">
             <EnquiryForm
-              destinations={destinations}
+              destinations={destinationsRes.destinations}
               whatsappNumber={settings.whatsappNumber}
               agencyName={settings.agencyName}
             />
