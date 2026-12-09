@@ -15,7 +15,10 @@ npm install
 npm run dev
 ```
 
-The Next.js app runs on `http://localhost:3000`.
+The Next.js app runs on `http://localhost:3000`:
+- Public website: `http://localhost:3000`
+- Admin login & dashboard: `http://localhost:3000/admin/login` and `http://localhost:3000/admin`
+- API proxy: Requests to `/api/v1/*` on Next.js are forwarded to `BACKEND_INTERNAL_URL` (defaults to `http://localhost:4000`) via `next.config.ts` rewrites so HTTP-only session cookies work seamlessly.
 
 ### Available Frontend Scripts
 

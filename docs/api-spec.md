@@ -190,3 +190,52 @@ Deletes an uploaded image from Cloudinary by `publicId` (must belong to `${CLOUD
   "result": "ok"
 }
 ```
+
+---
+
+## Enquiries (`/enquiries` & `/admin/enquiries`)
+
+### Public
+- `POST /enquiries` — Submit a trip enquiry (rate-limited: 15 requests per 15 minutes per IP). Validates Indian 10-digit mobile number, non-past `travelDate` (`YYYY-MM-DD`), `travellers` (1–50), and optional `packageId`.
+
+**Request Body**
+```json
+{
+  "fullName": "Priya Sharma",
+  "mobileNumber": "+91 98765 43210",
+  "destination": "Kashmir",
+  "travelDate": "2026-12-25",
+  "travellers": 2,
+  "message": "Looking for houseboat + Gulmarg options",
+  "packageId": null
+}
+```
+
+**Response `201 Created`**
+```json
+{
+  "status": "ok",
+  "enquiry": {
+    "id": "uuid",
+    "packageId": null,
+    "packageName": null,
+    "fullName": "Priya Sharma",
+    "mobileNumber": "9876543210",
+    "destination": "Kashmir",
+    "travelDate": "2026-12-25",
+    "travellers": 2,
+    "message": "Looking for houseboat + Gulmarg options",
+    "status": "new",
+    "adminNotes": null,
+    "createdAt": "2026-12-09T15:15:00.000Z",
+    "updatedAt": "2026-12-09T15:15:00.000Z"
+  }
+}
+```
+
+### Admin (requires `ew_sid` admin session)
+- `GET /admin/enquiries/stats` — Summary counts (`total`, `new`, `contacted`, `quoted`, `closed`).
+- `GET /admin/enquiries` — List enquiries (optional `?status=new|contacted|quoted|closed`, `?search=<text>`).
+- `GET /admin/enquiries/:id` — Get enquiry by UUID.
+- `PATCH /admin/enquiries/:id` — Update `status` and/or `adminNotes`.
+- `DELETE /admin/enquiries/:id` — Delete an enquiry by UUID.

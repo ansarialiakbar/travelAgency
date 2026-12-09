@@ -15,6 +15,26 @@ export interface UploadedImageResult {
   bytes: number;
 }
 
+function toCloudinaryAppError(err: unknown, fallbackMessage: string): AppError {
+  if (err instanceof AppError) {
+    return err;
+  }
+
+  if (typeof err === "object" && err !== null) {
+    const maybeErr = err as { message?: string; http_code?: number };
+    const statusCode =
+      typeof maybeErr.http_code === "number" && maybeErr.http_code >= 400
+        ? maybeErr.http_code
+        : 502;
+    const message = maybeErr.message
+      ? `Cloudinary error: ${maybeErr.message}`
+      : fallbackMessage;
+    return new AppError(message, statusCode);
+  }
+
+  return new AppError(fallbackMessage, 502);
+}
+
 export async function uploadImageToCloudinary(
   file: Express.Multer.File,
   subfolder: "destinations" | "packages" | "general"
@@ -34,12 +54,11 @@ export async function uploadImageToCloudinary(
       {
         folder: targetFolder,
         resource_type: "image",
-        transformation: [{ quality: "auto", fetch_format: "auto" }],
       },
       (error, uploadResult) => {
         if (error || !uploadResult) {
           reject(
-            error ?? new AppError("Cloudinary upload failed unexpectedly", 502)
+            toCloudinaryAppError(error, "Cloudinary upload failed unexpectedly")
           );
           return;
         }
@@ -78,12 +97,16 @@ export async function deleteImageFromCloudinary(
     );
   }
 
-  const cloudinary = getCloudinaryClient();
-  const response = await cloudinary.uploader.destroy(publicId, {
-    resource_type: "image",
-  });
+  try {
+    const cloudinary = getCloudinaryClient();
+    const response = await cloudinary.uploader.destroy(publicId, {
+      resource_type: "image",
+    });
 
-  return {
-    result: response.result ?? "unknown",
-  };
+    return {
+      result: response.result ?? "unknown",
+    };
+  } catch (err) {
+    throw toCloudinaryAppError(err, "Cloudinary delete failed unexpectedly");
+  }
 }
