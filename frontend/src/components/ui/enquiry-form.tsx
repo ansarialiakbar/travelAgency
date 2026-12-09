@@ -1,25 +1,28 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AlertCircle, ExternalLink, MessageCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, ExternalLink, Loader2, MessageCircle } from "lucide-react";
 import { DESTINATIONS } from "@/data/destinations";
+import { ApiError, apiRequest } from "@/lib/api";
+import { SITE_CONFIG } from "@/lib/config";
 import {
   buildContactEnquiryMessage,
   buildWhatsAppUrl,
   openWhatsAppChat,
 } from "@/lib/whatsapp";
 import type { EnquiryFormData } from "@/types";
+import type { DestinationRecord } from "@/types/api";
 
 type FormErrors = Partial<Record<keyof EnquiryFormData, string>>;
 
-const INITIAL_FORM_DATA: EnquiryFormData = {
-  fullName: "",
-  mobileNumber: "",
-  destination: "",
-  travelDate: "",
-  travellers: "2",
-  message: "",
-};
+interface EnquiryFormProps {
+  destinations?: DestinationRecord[];
+  defaultDestination?: string;
+  packageId?: string;
+  packageName?: string;
+  whatsappNumber?: string;
+  agencyName?: string;
+}
 
 /**
  * Validates Indian 10-digit mobile numbers (accepts optional +91, 91, or leading 0,
@@ -98,12 +101,34 @@ function validateForm(data: EnquiryFormData): FormErrors {
   return errors;
 }
 
-export function EnquiryForm() {
-  const [formData, setFormData] = useState<EnquiryFormData>(INITIAL_FORM_DATA);
+export function EnquiryForm({
+  destinations,
+  defaultDestination = "",
+  packageId,
+  packageName,
+  whatsappNumber = SITE_CONFIG.whatsappNumber,
+  agencyName = SITE_CONFIG.agencyName,
+}: EnquiryFormProps) {
+  const [formData, setFormData] = useState<EnquiryFormData>({
+    fullName: "",
+    mobileNumber: "",
+    destination: defaultDestination,
+    travelDate: "",
+    travellers: "2",
+    message: packageName ? `Interested in ${packageName}` : "",
+  });
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [savedToDb, setSavedToDb] = useState(false);
   const [preparedWhatsAppUrl, setPreparedWhatsAppUrl] = useState<string | null>(
     null
   );
+
+  const destinationOptions =
+    destinations && destinations.length > 0
+      ? destinations.map((d) => ({ id: d.id, name: d.name, country: d.country }))
+      : DESTINATIONS.map((d) => ({ id: d.id, name: d.name, country: d.country }));
 
   const handleFieldChange = (field: keyof EnquiryFormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -112,11 +137,16 @@ export function EnquiryForm() {
     }
     if (preparedWhatsAppUrl) {
       setPreparedWhatsAppUrl(null);
+      setSavedToDb(false);
+    }
+    if (submitError) {
+      setSubmitError(null);
     }
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setSubmitError(null);
 
     const validationErrors = validateForm(formData);
     if (Object.keys(validationErrors).length > 0) {
@@ -125,11 +155,56 @@ export function EnquiryForm() {
       return;
     }
 
-    const message = buildContactEnquiryMessage(formData);
-    const whatsappUrl = buildWhatsAppUrl(message);
-    setErrors({});
-    setPreparedWhatsAppUrl(whatsappUrl);
-    openWhatsAppChat(message);
+    const message = buildContactEnquiryMessage(formData, agencyName);
+    const whatsappUrl = buildWhatsAppUrl(message, whatsappNumber);
+
+    const isUuid =
+      typeof packageId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        packageId
+      );
+
+    setSubmitting(true);
+    try {
+      await apiRequest("/enquiries", {
+        method: "POST",
+        body: JSON.stringify({
+          packageId: isUuid ? packageId : null,
+          fullName: formData.fullName.trim(),
+          mobileNumber: formData.mobileNumber.trim(),
+          destination: formData.destination.trim(),
+          travelDate: formData.travelDate,
+          travellers: Number(formData.travellers),
+          message: formData.message.trim() || null,
+        }),
+      });
+
+      setErrors({});
+      setSavedToDb(true);
+      setPreparedWhatsAppUrl(whatsappUrl);
+      openWhatsAppChat(message, whatsappNumber);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 400 && err.fieldErrors) {
+        const mappedErrors: FormErrors = {};
+        for (const [key, messages] of Object.entries(err.fieldErrors)) {
+          if (messages[0]) {
+            mappedErrors[key as keyof EnquiryFormData] = messages[0];
+          }
+        }
+        setErrors(mappedErrors);
+        setSubmitError(err.message);
+      } else {
+        setSubmitError(
+          err instanceof ApiError
+            ? err.message
+            : "Could not save enquiry online right now, but you can still send it directly via WhatsApp below."
+        );
+        setSavedToDb(false);
+        setPreparedWhatsAppUrl(whatsappUrl);
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputBaseClass =
@@ -144,10 +219,20 @@ export function EnquiryForm() {
       <div className="mb-6">
         <h3 className="text-xl font-bold text-navy">Plan Your Trip</h3>
         <p className="mt-1 text-sm text-ink-muted">
-          Fill in your trip preferences below. Clicking Submit Enquiry will open
-          WhatsApp with your message ready to review and send.
+          Fill in your trip preferences below. Submitting saves your enquiry for
+          our travel team and opens WhatsApp with your details ready to send.
         </p>
       </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{submitError}</span>
+        </div>
+      )}
 
       <div className="grid gap-5 sm:grid-cols-2">
         {/* Full Name */}
@@ -221,7 +306,7 @@ export function EnquiryForm() {
             }`}
           >
             <option value="">Select a destination</option>
-            {DESTINATIONS.map((dest) => (
+            {destinationOptions.map((dest) => (
               <option key={dest.id} value={dest.name}>
                 {dest.name} ({dest.country})
               </option>
@@ -311,14 +396,24 @@ export function EnquiryForm() {
       <div className="mt-6">
         <button
           type="submit"
-          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-teal px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
+          disabled={submitting}
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-teal px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:opacity-60"
         >
-          <MessageCircle className="h-4 w-4" aria-hidden="true" />
-          Submit Enquiry via WhatsApp
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Submitting Enquiry...
+            </>
+          ) : (
+            <>
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Submit Enquiry via WhatsApp
+            </>
+          )}
         </button>
         <p className="mt-2.5 text-center text-xs text-ink-muted">
-          No data is stored on this website. Your details are formatted into a
-          WhatsApp message for you to review before sending.
+          Your enquiry is saved securely with our travel team and formatted into
+          a WhatsApp message for instant chat.
         </p>
       </div>
 
@@ -328,7 +423,12 @@ export function EnquiryForm() {
           role="status"
           className="mt-5 rounded-xl border border-teal/30 bg-teal-soft/50 p-4 text-sm text-navy"
         >
-          <p className="font-semibold">WhatsApp chat prepared</p>
+          <p className="flex items-center gap-1.5 font-semibold">
+            <CheckCircle2 className="h-4 w-4 text-teal-dark" aria-hidden="true" />
+            {savedToDb
+              ? "Enquiry received & WhatsApp chat prepared"
+              : "WhatsApp chat prepared"}
+          </p>
           <p className="mt-1 text-xs leading-relaxed text-ink">
             WhatsApp should now open in a new tab with your enquiry details
             prefilled. Please review the message and press Send in WhatsApp.

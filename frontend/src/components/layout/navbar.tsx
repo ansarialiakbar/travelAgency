@@ -5,7 +5,11 @@ import Link from "next/link";
 import { Compass, Menu, X } from "lucide-react";
 import { SITE_CONFIG } from "@/lib/config";
 
-export function Navbar() {
+export function Navbar({
+  agencyName = SITE_CONFIG.agencyName,
+}: {
+  agencyName?: string;
+}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const closeMenu = () => setMobileMenuOpen(false);
@@ -15,7 +19,7 @@ export function Navbar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand Logo */}
         <Link
-          href="#home"
+          href="/#home"
           onClick={closeMenu}
           className="flex items-center gap-2.5 text-navy transition-opacity hover:opacity-90"
         >
@@ -23,31 +27,31 @@ export function Navbar() {
             <Compass className="h-5 w-5 text-teal-soft" aria-hidden="true" />
           </span>
           <span className="text-lg font-bold tracking-tight text-navy">
-            {SITE_CONFIG.agencyName}
+            {agencyName}
           </span>
         </Link>
 
         {/* Desktop Navigation */}
         <nav aria-label="Primary Navigation" className="hidden items-center gap-7 md:flex">
           {SITE_CONFIG.navLinks.map((link) => (
-            <a
+            <Link
               key={link.href}
               href={link.href}
               className="text-sm font-medium text-ink transition-colors hover:text-teal"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
         {/* Desktop CTA */}
         <div className="hidden md:flex">
-          <a
-            href="#contact"
+          <Link
+            href="/#contact"
             className="inline-flex items-center justify-center rounded-lg bg-teal px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
           >
             Get a Quote
-          </a>
+          </Link>
         </div>
 
         {/* Mobile Menu Toggle */}
@@ -76,22 +80,22 @@ export function Navbar() {
         >
           <div className="flex flex-col gap-1">
             {SITE_CONFIG.navLinks.map((link) => (
-              <a
+              <Link
                 key={link.href}
                 href={link.href}
                 onClick={closeMenu}
                 className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-canvas hover:text-teal"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
-            <a
-              href="#contact"
+            <Link
+              href="/#contact"
               onClick={closeMenu}
               className="mt-2 inline-flex items-center justify-center rounded-lg bg-teal px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-dark"
             >
               Get a Quote
-            </a>
+            </Link>
           </div>
         </nav>
       )}

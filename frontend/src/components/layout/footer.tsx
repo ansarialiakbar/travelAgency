@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Compass,
   Globe,
@@ -6,36 +7,47 @@ import {
   Phone,
 } from "lucide-react";
 import { SITE_CONFIG } from "@/lib/config";
+import type { SiteSettingsRecord } from "@/types/api";
 
-export function Footer() {
+interface FooterProps {
+  settings?: SiteSettingsRecord;
+}
+
+export function Footer({ settings }: FooterProps) {
+  const agencyName = settings?.agencyName ?? SITE_CONFIG.agencyName;
+  const description = settings?.description ?? SITE_CONFIG.description;
+  const phoneDisplay = settings?.phoneDisplay ?? SITE_CONFIG.demoContact.phoneDisplay;
+  const email = settings?.email ?? SITE_CONFIG.demoContact.email;
+  const address = settings?.address ?? SITE_CONFIG.demoContact.address;
+
   return (
     <footer className="bg-navy text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand Summary */}
           <div className="md:col-span-5">
-            <a
-              href="#home"
+            <Link
+              href="/#home"
               className="inline-flex items-center gap-2.5 text-white transition-opacity hover:opacity-90"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10">
                 <Compass className="h-5 w-5 text-teal-soft" aria-hidden="true" />
               </span>
               <span className="text-lg font-bold tracking-tight">
-                {SITE_CONFIG.agencyName}
+                {agencyName}
               </span>
-            </a>
+            </Link>
 
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-300">
-              {SITE_CONFIG.description}
+              {description}
             </p>
 
-            {/* Social Media Icons (Demo Portfolio Links) */}
+            {/* Social Media Icons */}
             <div className="mt-6 flex items-center gap-3">
-              <a
-                href="#contact"
-                aria-label="Instagram (Demo Showcase Link)"
-                title="Instagram (Demo)"
+              <Link
+                href="/#contact"
+                aria-label="Instagram"
+                title="Instagram"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-slate-300 transition-colors hover:border-teal-soft hover:text-white"
               >
                 <svg
@@ -52,11 +64,11 @@ export function Footer() {
                   <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
                   <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
                 </svg>
-              </a>
-              <a
-                href="#contact"
-                aria-label="Facebook (Demo Showcase Link)"
-                title="Facebook (Demo)"
+              </Link>
+              <Link
+                href="/#contact"
+                aria-label="Facebook"
+                title="Facebook"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-slate-300 transition-colors hover:border-teal-soft hover:text-white"
               >
                 <svg
@@ -71,15 +83,15 @@ export function Footer() {
                 >
                   <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
                 </svg>
-              </a>
-              <a
-                href="#home"
-                aria-label="Website Top (Demo Showcase Link)"
-                title="ExploreWorld Travels"
+              </Link>
+              <Link
+                href="/#home"
+                aria-label="Website Top"
+                title={agencyName}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-slate-300 transition-colors hover:border-teal-soft hover:text-white"
               >
                 <Globe className="h-4 w-4" aria-hidden="true" />
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -91,46 +103,49 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm">
               {SITE_CONFIG.navLinks.map((link) => (
                 <li key={link.href}>
-                  <a
+                  <Link
                     href={link.href}
                     className="text-slate-300 transition-colors hover:text-teal-soft"
                   >
                     {link.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Fictional Demo Contact Info */}
+          {/* Contact Info */}
           <div className="md:col-span-4">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-white">
-              Contact Info (Fictional Demo)
+              Contact Info
             </h3>
             <ul className="mt-4 space-y-3 text-sm text-slate-300">
               <li className="flex items-start gap-2.5">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-teal-soft" aria-hidden="true" />
-                <span>{SITE_CONFIG.demoContact.phoneDisplay}</span>
+                <span>{phoneDisplay}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-teal-soft" aria-hidden="true" />
-                <span>{SITE_CONFIG.demoContact.email}</span>
+                <span>{email}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-soft" aria-hidden="true" />
-                <span>{SITE_CONFIG.demoContact.address}</span>
+                <span>{address}</span>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom Copyright & Demo Disclaimer */}
+        {/* Bottom Copyright */}
         <div className="mt-10 flex flex-col justify-between gap-3 border-t border-white/15 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center">
           <p>
-            &copy; 2026 {SITE_CONFIG.agencyName}. Fictional demo project for
-            portfolio showcase.
+            &copy; 2026 {agencyName}. All rights reserved.
           </p>
-          <p>All contact details, packages, and reviews are illustrative.</p>
+          <p>
+            <Link href="/admin/login" className="hover:text-teal-soft">
+              Admin Portal
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

@@ -1,7 +1,9 @@
-import { DESTINATIONS } from "@/data/destinations";
+import { getPublicDestinations } from "@/lib/public-api";
 import { DestinationCard } from "@/components/ui/destination-card";
 
-export function DestinationsSection() {
+export async function DestinationsSection() {
+  const destinations = await getPublicDestinations({ featured: true });
+
   return (
     <section id="destinations" className="bg-canvas py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -18,11 +20,18 @@ export function DestinationsSection() {
           </p>
         </div>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {DESTINATIONS.map((destination) => (
-            <DestinationCard key={destination.id} destination={destination} />
-          ))}
-        </div>
+        {destinations.length === 0 ? (
+          <p className="mt-10 rounded-xl border border-border-subtle bg-surface p-8 text-center text-sm text-ink-muted">
+            New destinations are being curated. Please check back soon or reach
+            out on WhatsApp for custom trips.
+          </p>
+        ) : (
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {destinations.map((destination) => (
+              <DestinationCard key={destination.id} destination={destination} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

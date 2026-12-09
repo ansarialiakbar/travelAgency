@@ -1,8 +1,10 @@
 import { MessageCircle } from "lucide-react";
+import { SITE_CONFIG } from "@/lib/config";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 interface WhatsAppButtonProps {
   message: string;
+  phoneNumber?: string;
   label?: string;
   className?: string;
   ariaLabel?: string;
@@ -10,11 +12,12 @@ interface WhatsAppButtonProps {
 
 export function WhatsAppButton({
   message,
+  phoneNumber = SITE_CONFIG.whatsappNumber,
   label = "Enquire Now",
   className = "",
   ariaLabel,
 }: WhatsAppButtonProps) {
-  const href = buildWhatsAppUrl(message);
+  const href = buildWhatsAppUrl(message, phoneNumber);
 
   return (
     <a

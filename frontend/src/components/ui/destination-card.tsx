@@ -1,17 +1,21 @@
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
-import type { Destination } from "@/types";
+import type { DestinationRecord } from "@/types/api";
 
 interface DestinationCardProps {
-  destination: Destination;
+  destination: DestinationRecord;
 }
 
 export function DestinationCard({ destination }: DestinationCardProps) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+      <Link
+        href={`/destinations/${destination.slug}`}
+        className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 block"
+      >
         <Image
-          src={destination.image}
+          src={destination.imageUrl}
           alt={destination.imageAlt}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
@@ -21,11 +25,18 @@ export function DestinationCard({ destination }: DestinationCardProps) {
           <MapPin className="h-3 w-3 text-teal-soft" aria-hidden="true" />
           {destination.country}
         </span>
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-lg font-bold text-navy">{destination.name}</h3>
+          <h3 className="text-lg font-bold text-navy">
+            <Link
+              href={`/destinations/${destination.slug}`}
+              className="hover:text-teal-dark transition-colors"
+            >
+              {destination.name}
+            </Link>
+          </h3>
           <span className="text-xs font-semibold text-teal-dark">
             {destination.startingPriceLabel}*
           </span>
@@ -40,8 +51,8 @@ export function DestinationCard({ destination }: DestinationCardProps) {
         </p>
 
         <div className="mt-5 border-t border-border-subtle pt-4">
-          <a
-            href="#packages"
+          <Link
+            href={`/destinations/${destination.slug}`}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal transition-colors hover:text-teal-dark"
           >
             <span>Explore {destination.name}</span>
@@ -49,7 +60,7 @@ export function DestinationCard({ destination }: DestinationCardProps) {
               className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
               aria-hidden="true"
             />
-          </a>
+          </Link>
         </div>
       </div>
     </article>

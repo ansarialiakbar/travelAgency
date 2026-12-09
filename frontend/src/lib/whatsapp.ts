@@ -20,17 +20,22 @@ export function buildWhatsAppUrl(
   return `https://wa.me/${cleanPhone}?text=${encodedMessage}`;
 }
 
-export function buildGeneralQuoteMessage(): string {
+export function buildGeneralQuoteMessage(
+  agencyName: string = SITE_CONFIG.agencyName
+): string {
   return [
-    `Hello ${SITE_CONFIG.agencyName},`,
+    `Hello ${agencyName},`,
     "I would like to plan a trip and request a customized holiday quote.",
     "Please share available options and next steps.",
   ].join("\n");
 }
 
-export function buildDestinationEnquiryMessage(destinationName: string): string {
+export function buildDestinationEnquiryMessage(
+  destinationName: string,
+  agencyName: string = SITE_CONFIG.agencyName
+): string {
   return [
-    `Hello ${SITE_CONFIG.agencyName},`,
+    `Hello ${agencyName},`,
     `I am interested in exploring holiday packages for *${destinationName}*.`,
     "Could you please share itinerary options and approximate pricing?",
   ].join("\n");
@@ -39,18 +44,22 @@ export function buildDestinationEnquiryMessage(destinationName: string): string 
 export function buildPackageEnquiryMessage(
   packageName: string,
   duration: string,
-  priceDisplay: string
+  priceDisplay: string,
+  agencyName: string = SITE_CONFIG.agencyName
 ): string {
   return [
-    `Hello ${SITE_CONFIG.agencyName},`,
+    `Hello ${agencyName},`,
     `I would like to enquire about the *${packageName}* package (${duration}, illustrative price ${priceDisplay}).`,
     "Please share the detailed itinerary and availability.",
   ].join("\n");
 }
 
-export function buildContactEnquiryMessage(data: EnquiryFormData): string {
+export function buildContactEnquiryMessage(
+  data: EnquiryFormData,
+  agencyName: string = SITE_CONFIG.agencyName
+): string {
   const lines = [
-    `Hello ${SITE_CONFIG.agencyName},`,
+    `Hello ${agencyName},`,
     "I would like to request a travel enquiry with the following details:",
     "",
     `*Full Name:* ${data.fullName.trim()}`,

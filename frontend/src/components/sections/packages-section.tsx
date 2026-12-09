@@ -1,8 +1,13 @@
 import { Info } from "lucide-react";
-import { TOUR_PACKAGES } from "@/data/packages";
+import { getPublicPackages, getPublicSettings } from "@/lib/public-api";
 import { PackageCard } from "@/components/ui/package-card";
 
-export function PackagesSection() {
+export async function PackagesSection() {
+  const [packages, settings] = await Promise.all([
+    getPublicPackages({ featured: true }),
+    getPublicSettings(),
+  ]);
+
   return (
     <section id="packages" className="border-y border-border-subtle bg-surface py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -22,22 +27,30 @@ export function PackagesSection() {
           </div>
         </div>
 
-        <div className="mt-10 grid gap-8 md:grid-cols-2">
-          {TOUR_PACKAGES.map((pkg) => (
-            <PackageCard key={pkg.id} tourPackage={pkg} />
-          ))}
-        </div>
-
-        {/* Illustrative Pricing & Demo Content Notice */}
-        <div className="mt-8 flex items-start gap-3 rounded-xl border border-border-subtle bg-canvas p-4 text-xs leading-relaxed text-ink-muted sm:items-center">
-          <Info className="h-4 w-4 shrink-0 text-teal-dark" aria-hidden="true" />
-          <p>
-            <strong>*Illustrative Demo Information:</strong> All package names,
-            itinerary highlights, and starting per-person prices shown above are
-            fictional demonstration content for portfolio display and are subject to
-            travel dates, availability, and final confirmation.
+        {packages.length === 0 ? (
+          <p className="mt-10 rounded-xl border border-border-subtle bg-canvas p-8 text-center text-sm text-ink-muted">
+            Tour packages are currently being updated. Contact us on WhatsApp for
+            bespoke itineraries.
           </p>
-        </div>
+        ) : (
+          <div className="mt-10 grid gap-8 md:grid-cols-2">
+            {packages.map((pkg) => (
+              <PackageCard
+                key={pkg.id}
+                tourPackage={pkg}
+                whatsappNumber={settings.whatsappNumber}
+                agencyName={settings.agencyName}
+              />
+            ))}
+          </div>
+        )}
+
+        {settings.demoNotice && (
+          <div className="mt-8 flex items-start gap-3 rounded-xl border border-border-subtle bg-canvas p-4 text-xs leading-relaxed text-ink-muted sm:items-center">
+            <Info className="h-4 w-4 shrink-0 text-teal-dark" aria-hidden="true" />
+            <p>{settings.demoNotice}</p>
+          </div>
+        )}
       </div>
     </section>
   );

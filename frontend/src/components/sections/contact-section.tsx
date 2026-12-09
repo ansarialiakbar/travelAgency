@@ -1,10 +1,15 @@
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
-import { SITE_CONFIG } from "@/lib/config";
+import { getPublicDestinations, getPublicSettings } from "@/lib/public-api";
 import { buildGeneralQuoteMessage } from "@/lib/whatsapp";
 import { EnquiryForm } from "@/components/ui/enquiry-form";
 import { WhatsAppButton } from "@/components/ui/whatsapp-button";
 
-export function ContactSection() {
+export async function ContactSection() {
+  const [settings, destinations] = await Promise.all([
+    getPublicSettings(),
+    getPublicDestinations(),
+  ]);
+
   return (
     <section
       id="contact"
@@ -12,7 +17,7 @@ export function ContactSection() {
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
-          {/* Left Column: Agency Demo Contact Details */}
+          {/* Left Column: Agency Contact Details */}
           <div className="lg:col-span-5">
             <p className="text-xs font-semibold uppercase tracking-widest text-teal-dark">
               Contact &amp; Enquiry
@@ -28,7 +33,8 @@ export function ContactSection() {
 
             <div className="mt-6">
               <WhatsAppButton
-                message={buildGeneralQuoteMessage()}
+                message={buildGeneralQuoteMessage(settings.agencyName)}
+                phoneNumber={settings.whatsappNumber}
                 label="Chat Directly on WhatsApp"
               />
             </div>
@@ -38,9 +44,6 @@ export function ContactSection() {
                 <h3 className="text-sm font-bold text-navy">
                   Agency Contact Details
                 </h3>
-                <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink-muted border border-border-subtle">
-                  Fictional Demo Info
-                </span>
               </div>
 
               <dl className="mt-4 space-y-4 text-sm">
@@ -48,7 +51,7 @@ export function ContactSection() {
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-teal-dark" aria-hidden="true" />
                   <div>
                     <dt className="text-xs font-medium text-ink-muted">Phone / WhatsApp</dt>
-                    <dd className="font-medium text-navy">{SITE_CONFIG.demoContact.phoneDisplay}</dd>
+                    <dd className="font-medium text-navy">{settings.phoneDisplay}</dd>
                   </div>
                 </div>
 
@@ -56,7 +59,7 @@ export function ContactSection() {
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-teal-dark" aria-hidden="true" />
                   <div>
                     <dt className="text-xs font-medium text-ink-muted">Email</dt>
-                    <dd className="font-medium text-navy">{SITE_CONFIG.demoContact.email}</dd>
+                    <dd className="font-medium text-navy">{settings.email}</dd>
                   </div>
                 </div>
 
@@ -64,7 +67,7 @@ export function ContactSection() {
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-dark" aria-hidden="true" />
                   <div>
                     <dt className="text-xs font-medium text-ink-muted">Office</dt>
-                    <dd className="font-medium text-navy">{SITE_CONFIG.demoContact.address}</dd>
+                    <dd className="font-medium text-navy">{settings.address}</dd>
                   </div>
                 </div>
 
@@ -72,16 +75,20 @@ export function ContactSection() {
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-teal-dark" aria-hidden="true" />
                   <div>
                     <dt className="text-xs font-medium text-ink-muted">Business Hours</dt>
-                    <dd className="font-medium text-navy">{SITE_CONFIG.demoContact.hours}</dd>
+                    <dd className="font-medium text-navy">{settings.businessHours}</dd>
                   </div>
                 </div>
               </dl>
             </div>
           </div>
 
-          {/* Right Column: Validated WhatsApp Enquiry Form */}
+          {/* Right Column: Validated Enquiry Form + WhatsApp */}
           <div className="lg:col-span-7">
-            <EnquiryForm />
+            <EnquiryForm
+              destinations={destinations}
+              whatsappNumber={settings.whatsappNumber}
+              agencyName={settings.agencyName}
+            />
           </div>
         </div>
       </div>
