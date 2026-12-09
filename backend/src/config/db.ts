@@ -1,4 +1,4 @@
-import knex from "knex";
+import knex, { type Knex } from "knex";
 import { Pool } from "pg";
 import { env } from "./env";
 import knexConfig from "../db/knexfile";
@@ -11,6 +11,12 @@ export const pgPool = new Pool({
   connectionString: env.DATABASE_URL,
   max: 10,
 });
+
+export async function withTransaction<T>(
+  callback: (trx: Knex.Transaction) => Promise<T>
+): Promise<T> {
+  return db.transaction(callback);
+}
 
 export async function testDatabaseConnection(): Promise<void> {
   await db.raw("SELECT 1");
