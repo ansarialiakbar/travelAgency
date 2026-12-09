@@ -19,6 +19,7 @@ import type {
   TestimonialRecord,
   TourPackageRecord,
 } from "@/types/api";
+import { useAdminUser } from "@/components/admin/admin-shell";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ import {
 } from "@/components/ui/table";
 
 export default function AdminOverviewPage() {
+  const adminUser = useAdminUser();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<EnquiryStats | null>(null);
@@ -48,6 +50,7 @@ export default function AdminOverviewPage() {
   const [recentEnquiries, setRecentEnquiries] = useState<EnquiryRecord[]>([]);
 
   useEffect(() => {
+    if (!adminUser) return;
     let active = true;
 
     async function loadDashboard() {
@@ -92,7 +95,7 @@ export default function AdminOverviewPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [adminUser]);
 
   if (loading) {
     return (

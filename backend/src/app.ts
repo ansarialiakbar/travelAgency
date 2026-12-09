@@ -21,8 +21,8 @@ app.use(
   })
 );
 app.use(express.json({ limit: "1mb" }));
-app.use(sessionMiddleware);
 
+// Health check runs before session middleware so probes avoid session table lookups
 app.get("/api/v1/health", async (_req, res) => {
   try {
     await testDatabaseConnection();
@@ -45,6 +45,7 @@ app.get("/api/v1/health", async (_req, res) => {
   }
 });
 
+app.use(sessionMiddleware);
 app.use("/api/v1", v1Router);
 
 app.use(notFoundHandler);

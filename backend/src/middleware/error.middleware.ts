@@ -29,6 +29,14 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): void {
+  if (err instanceof SyntaxError && "body" in err) {
+    res.status(400).json({
+      status: "error",
+      message: "Invalid JSON request body",
+    });
+    return;
+  }
+
   const pgErr = err as PgErrorLike;
 
   if (pgErr.code === "23505") {

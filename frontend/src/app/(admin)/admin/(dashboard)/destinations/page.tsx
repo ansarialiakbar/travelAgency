@@ -5,6 +5,7 @@ import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { DestinationRecord } from "@/types/api";
+import { useAdminUser } from "@/components/admin/admin-shell";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +84,7 @@ const EMPTY_FORM: DestinationFormState = {
 };
 
 export default function AdminDestinationsPage() {
+  const adminUser = useAdminUser();
   const [destinations, setDestinations] = useState<DestinationRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{
@@ -123,6 +125,7 @@ export default function AdminDestinationsPage() {
   }, [fetchDestinations]);
 
   useEffect(() => {
+    if (!adminUser) return;
     let active = true;
     fetchDestinations()
       .then((items) => {
@@ -146,7 +149,7 @@ export default function AdminDestinationsPage() {
     return () => {
       active = false;
     };
-  }, [fetchDestinations]);
+  }, [adminUser, fetchDestinations]);
 
   const openCreateModal = () => {
     setEditingId(null);

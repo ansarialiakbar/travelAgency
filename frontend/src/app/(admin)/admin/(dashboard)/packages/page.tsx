@@ -10,6 +10,7 @@ import type {
   ItineraryItem,
   TourPackageRecord,
 } from "@/types/api";
+import { useAdminUser } from "@/components/admin/admin-shell";
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Badge } from "@/components/ui/badge";
@@ -112,6 +113,7 @@ const EMPTY_FORM: PackageFormState = {
 };
 
 export default function AdminPackagesPage() {
+  const adminUser = useAdminUser();
   const [packages, setPackages] = useState<TourPackageRecord[]>([]);
   const [destinations, setDestinations] = useState<DestinationRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -159,6 +161,7 @@ export default function AdminPackagesPage() {
   }, [fetchData]);
 
   useEffect(() => {
+    if (!adminUser) return;
     let active = true;
     fetchData()
       .then((data) => {
@@ -183,7 +186,7 @@ export default function AdminPackagesPage() {
     return () => {
       active = false;
     };
-  }, [fetchData]);
+  }, [adminUser, fetchData]);
 
   const openCreateModal = () => {
     setEditingId(null);

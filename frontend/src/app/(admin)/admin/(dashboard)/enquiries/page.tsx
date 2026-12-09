@@ -19,6 +19,7 @@ import type {
   EnquiryStats,
   EnquiryStatus,
 } from "@/types/api";
+import { useAdminUser } from "@/components/admin/admin-shell";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 export default function AdminEnquiriesPage() {
+  const adminUser = useAdminUser();
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [stats, setStats] = useState<EnquiryStats | null>(null);
   const [statusFilter, setStatusFilter] = useState<EnquiryStatus | "all">("all");
@@ -100,6 +102,7 @@ export default function AdminEnquiriesPage() {
   }, [fetchEnquiriesData]);
 
   useEffect(() => {
+    if (!adminUser) return;
     let active = true;
     fetchEnquiriesData()
       .then((data) => {
@@ -122,7 +125,7 @@ export default function AdminEnquiriesPage() {
     return () => {
       active = false;
     };
-  }, [fetchEnquiriesData]);
+  }, [adminUser, fetchEnquiriesData]);
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

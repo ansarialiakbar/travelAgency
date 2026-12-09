@@ -5,6 +5,7 @@ import { Loader2, Save } from "lucide-react";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { SiteSettingsRecord } from "@/types/api";
+import { useAdminUser } from "@/components/admin/admin-shell";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,6 +54,7 @@ interface SettingsFormState {
 }
 
 export default function AdminSettingsPage() {
+  const adminUser = useAdminUser();
   const [form, setForm] = useState<SettingsFormState>({
     agencyName: "",
     tagline: "",
@@ -72,6 +74,7 @@ export default function AdminSettingsPage() {
   } | null>(null);
 
   useEffect(() => {
+    if (!adminUser) return;
     let active = true;
 
     apiRequest<{ status: "ok"; settings: SiteSettingsRecord }>("/admin/settings")
@@ -105,7 +108,7 @@ export default function AdminSettingsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [adminUser]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

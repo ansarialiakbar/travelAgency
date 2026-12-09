@@ -5,6 +5,7 @@ import { Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { TestimonialRecord } from "@/types/api";
+import { useAdminUser } from "@/components/admin/admin-shell";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ const EMPTY_FORM: TestimonialFormState = {
 };
 
 export default function AdminTestimonialsPage() {
+  const adminUser = useAdminUser();
   const [testimonials, setTestimonials] = useState<TestimonialRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{
@@ -104,6 +106,7 @@ export default function AdminTestimonialsPage() {
   }, [fetchTestimonials]);
 
   useEffect(() => {
+    if (!adminUser) return;
     let active = true;
     fetchTestimonials()
       .then((items) => {
@@ -127,7 +130,7 @@ export default function AdminTestimonialsPage() {
     return () => {
       active = false;
     };
-  }, [fetchTestimonials]);
+  }, [adminUser, fetchTestimonials]);
 
   const openCreateModal = () => {
     setEditingId(null);
