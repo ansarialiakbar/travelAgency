@@ -1,0 +1,49 @@
+# Local Setup Guide
+
+## Prerequisites
+
+- **Node.js**: v22+ (currently verified with v22.14.0)
+- **npm**: v11+
+- **PostgreSQL**: v15+ (required starting in Phase 3)
+- **Cloudinary Account**: Required starting in Phase 6 for image uploads
+
+## 1. Frontend Setup (`frontend/`)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The Next.js app runs on `http://localhost:3000`.
+
+### Available Frontend Scripts
+
+- `npm run dev` — Starts Next.js development server
+- `npm run build` — Creates production build
+- `npm run start` — Starts production server
+- `npm run lint` — Runs ESLint
+
+## 2. Backend Setup (`backend/`)
+
+```bash
+cd backend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+The Express API server runs on `http://localhost:4000`.
+
+Verify health check:
+
+```bash
+curl http://localhost:4000/api/v1/health
+```
+
+### Available Backend Scripts
+
+- `npm run dev` — Starts Express with `tsx watch`
+- `npm run build` — Compiles TypeScript to `dist/`
+- `npm run start` — Runs compiled server from `dist/server.js`
+- `npm run typecheck` — Runs `tsc --noEmit`
