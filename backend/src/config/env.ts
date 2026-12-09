@@ -4,6 +4,12 @@ import { z } from "zod";
 const DEV_SESSION_SECRET =
   "exploreworld-dev-only-session-secret-change-in-production-32chars";
 
+const optionalNonEmptyString = z
+  .string()
+  .trim()
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : undefined));
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -25,6 +31,10 @@ const envSchema = z
       .email()
       .default("admin@exploreworld.example"),
     SEED_ADMIN_PASSWORD: z.string().min(8).default("ChangeMe123!"),
+    CLOUDINARY_CLOUD_NAME: optionalNonEmptyString,
+    CLOUDINARY_API_KEY: optionalNonEmptyString,
+    CLOUDINARY_API_SECRET: optionalNonEmptyString,
+    CLOUDINARY_FOLDER: z.string().trim().min(1).default("exploreworld-travels"),
   })
   .superRefine((data, ctx) => {
     if (

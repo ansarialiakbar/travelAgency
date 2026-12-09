@@ -17,6 +17,7 @@ import {
   adminTestimonialsRouter,
   publicTestimonialsRouter,
 } from "../modules/testimonials/testimonials.routes";
+import { adminUploadsRouter } from "../modules/uploads/uploads.routes";
 
 export const v1Router = Router();
 
@@ -34,3 +35,4 @@ v1Router.use("/admin/destinations", requireAuth, requireAdmin, adminDestinations
 v1Router.use("/admin/packages", requireAuth, requireAdmin, adminPackagesRouter);
 v1Router.use("/admin/testimonials", requireAuth, requireAdmin, adminTestimonialsRouter);
 v1Router.use("/admin/settings", requireAuth, requireAdmin, adminSettingsRouter);
+v1Router.use("/admin/uploads", requireAuth, requireAdmin, adminUploadsRouter);

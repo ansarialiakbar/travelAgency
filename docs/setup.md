@@ -31,6 +31,7 @@ cd backend
 npm install
 cp .env.example .env
 # Update DATABASE_URL and SESSION_SECRET in .env
+# Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET for image uploads
 npm run db:migrate
 npm run db:seed
 npm run dev

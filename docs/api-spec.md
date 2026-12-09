@@ -142,3 +142,51 @@ Destroys the session row in PostgreSQL and clears the `ew_sid` cookie.
 ### Admin (requires `ew_sid` admin session)
 - `GET /admin/settings` — Fetch current site settings.
 - `PATCH /admin/settings` — Update site settings (`whatsappNumber` normalized to digits).
+
+---
+
+## Media Uploads (`/admin/uploads`)
+
+Requires `ew_sid` admin session and valid Cloudinary credentials (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`).
+
+### `POST /admin/uploads`
+Uploads a single image (`multipart/form-data`, field name `image`, max `5 MB`, formats: `JPEG`, `PNG`, `WebP`, `AVIF`) to Cloudinary under `${CLOUDINARY_FOLDER}/{folder}`.
+
+- Optional body field `folder`: `"destinations" | "packages" | "general"` (defaults to `"general"`).
+
+**Response `201 Created`**
+```json
+{
+  "status": "ok",
+  "image": {
+    "url": "https://res.cloudinary.com/...",
+    "publicId": "exploreworld-travels/packages/...",
+    "width": 1600,
+    "height": 1000,
+    "format": "webp",
+    "bytes": 184220
+  }
+}
+```
+
+**Errors**: `400` missing/invalid file or size > 5 MB, `401` unauthenticated, `503` when Cloudinary credentials are not configured.
+
+---
+
+### `DELETE /admin/uploads`
+Deletes an uploaded image from Cloudinary by `publicId` (must belong to `${CLOUDINARY_FOLDER}/`).
+
+**Request Body**
+```json
+{
+  "publicId": "exploreworld-travels/packages/sample"
+}
+```
+
+**Response `200 OK`**
+```json
+{
+  "status": "ok",
+  "result": "ok"
+}
+```
