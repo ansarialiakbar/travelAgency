@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { sendSuccess } from "../../utils/api-response";
 import type {
   CreatePackageBody,
   ListAdminPackagesQuery,
@@ -22,8 +23,12 @@ export async function listPublicPackagesHandler(
 ): Promise<void> {
   try {
     const query = req.query as unknown as ListPublicPackagesQuery;
-    const packages = await listPublicPackages(query);
-    res.status(200).json({ status: "ok", packages });
+    const { packages, meta } = await listPublicPackages(query);
+    sendSuccess(res, {
+      message: "Packages fetched successfully",
+      data: packages,
+      meta,
+    });
   } catch (err) {
     next(err);
   }
@@ -36,7 +41,10 @@ export async function getPublicPackageBySlugHandler(
 ): Promise<void> {
   try {
     const tourPackage = await getPublicPackageBySlug(req.params.slug);
-    res.status(200).json({ status: "ok", package: tourPackage });
+    sendSuccess(res, {
+      message: "Package fetched successfully",
+      data: tourPackage,
+    });
   } catch (err) {
     next(err);
   }

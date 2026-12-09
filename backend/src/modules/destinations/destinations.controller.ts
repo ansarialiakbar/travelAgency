@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { sendSuccess } from "../../utils/api-response";
 import type {
   CreateDestinationBody,
   ListDestinationsQuery,
@@ -24,7 +25,11 @@ export async function listPublicDestinationsHandler(
     const destinations = await listPublicDestinations({
       featured: query.featured,
     });
-    res.status(200).json({ status: "ok", destinations });
+    sendSuccess(res, {
+      message: "Destinations fetched successfully",
+      data: destinations,
+      meta: { total: destinations.length },
+    });
   } catch (err) {
     next(err);
   }
@@ -37,7 +42,11 @@ export async function getPublicDestinationBySlugHandler(
 ): Promise<void> {
   try {
     const result = await getPublicDestinationBySlug(req.params.slug);
-    res.status(200).json({ status: "ok", ...result });
+    sendSuccess(res, {
+      message: "Destination fetched successfully",
+      data: result,
+      meta: { packageCount: result.packages.length },
+    });
   } catch (err) {
     next(err);
   }

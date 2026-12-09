@@ -26,7 +26,7 @@ export function validateRequest(schemas: ValidationSchemas) {
         const result = schemas.body.safeParse(req.body);
         if (!result.success) {
           res.status(400).json({
-            status: "error",
+            success: false,
             message: "Validation failed",
             errors: formatZodError(result.error),
           });
@@ -39,7 +39,7 @@ export function validateRequest(schemas: ValidationSchemas) {
         const result = schemas.params.safeParse(req.params);
         if (!result.success) {
           res.status(400).json({
-            status: "error",
+            success: false,
             message: "Invalid route parameters",
             errors: formatZodError(result.error),
           });
@@ -52,7 +52,7 @@ export function validateRequest(schemas: ValidationSchemas) {
         const result = schemas.query.safeParse(req.query);
         if (!result.success) {
           res.status(400).json({
-            status: "error",
+            success: false,
             message: "Invalid query parameters",
             errors: formatZodError(result.error),
           });

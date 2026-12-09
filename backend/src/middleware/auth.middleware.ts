@@ -10,8 +10,9 @@ export async function requireAuth(
     const userId = req.session?.userId;
     if (!userId) {
       res.status(401).json({
-        status: "error",
+        success: false,
         message: "Authentication required",
+        errors: {},
       });
       return;
     }
@@ -20,8 +21,9 @@ export async function requireAuth(
     if (!user) {
       req.session.destroy(() => undefined);
       res.status(401).json({
-        status: "error",
+        success: false,
         message: "Session is invalid or user is inactive",
+        errors: {},
       });
       return;
     }
@@ -40,16 +42,18 @@ export function requireAdmin(
 ): void {
   if (!req.currentUser) {
     res.status(401).json({
-      status: "error",
+      success: false,
       message: "Authentication required",
+      errors: {},
     });
     return;
   }
 
   if (req.currentUser.role !== "admin") {
     res.status(403).json({
-      status: "error",
+      success: false,
       message: "Admin privileges required",
+      errors: {},
     });
     return;
   }

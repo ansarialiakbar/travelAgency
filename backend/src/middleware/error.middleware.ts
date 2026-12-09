@@ -18,8 +18,9 @@ interface PgErrorLike extends Error {
 
 export function notFoundHandler(req: Request, res: Response): void {
   res.status(404).json({
-    status: "error",
+    success: false,
     message: `Route not found: ${req.method} ${req.originalUrl}`,
+    errors: {},
   });
 }
 
@@ -31,8 +32,9 @@ export function errorHandler(
 ): void {
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({
-      status: "error",
+      success: false,
       message: "Invalid JSON request body",
+      errors: {},
     });
     return;
   }
@@ -41,16 +43,18 @@ export function errorHandler(
 
   if (pgErr.code === "23505") {
     res.status(409).json({
-      status: "error",
+      success: false,
       message: "A record with this unique identifier already exists",
+      errors: {},
     });
     return;
   }
 
-  if (pgErr.code === "23503") {
-    res.status(400).json({
-      status: "error",
-      message: "Referenced record does not exist",
+  if (pgErr.code === "23503" || pgErr.code === "23001") {
+    res.status(409).json({
+      success: false,
+      message: "Operation conflicts with related records",
+      errors: {},
     });
     return;
   }
@@ -66,7 +70,8 @@ export function errorHandler(
   }
 
   res.status(statusCode).json({
-    status: "error",
+    success: false,
     message,
+    errors: {},
   });
 }

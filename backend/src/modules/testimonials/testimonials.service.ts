@@ -12,8 +12,10 @@ export interface TestimonialRow {
   trip: string;
   quote: string;
   rating: number;
+  image_url: string | null;
   is_featured: boolean;
   is_active: boolean;
+  is_published: boolean;
   display_order: number;
   created_at: Date;
   updated_at: Date;
@@ -26,8 +28,10 @@ export interface TestimonialDto {
   trip: string;
   quote: string;
   rating: number;
+  imageUrl: string | null;
   isFeatured: boolean;
   isActive: boolean;
+  isPublished: boolean;
   displayOrder: number;
   createdAt: Date;
   updatedAt: Date;
@@ -41,8 +45,10 @@ export function mapTestimonialRow(row: TestimonialRow): TestimonialDto {
     trip: row.trip,
     quote: row.quote,
     rating: row.rating,
+    imageUrl: row.image_url,
     isFeatured: row.is_featured,
     isActive: row.is_active,
+    isPublished: row.is_published,
     displayOrder: row.display_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -53,7 +59,7 @@ export async function listPublicTestimonials(filters?: {
   featured?: boolean;
 }): Promise<TestimonialDto[]> {
   const query = db<TestimonialRow>("testimonials")
-    .where({ is_active: true })
+    .where({ is_active: true, is_published: true })
     .orderBy([
       { column: "display_order", order: "asc" },
       { column: "created_at", order: "desc" },
@@ -78,6 +84,8 @@ export async function listAdminTestimonials(): Promise<TestimonialDto[]> {
 export async function createTestimonial(
   input: CreateTestimonialBody
 ): Promise<TestimonialDto> {
+  const isPublished = input.isPublished ?? input.isActive;
+
   const [created] = await db<TestimonialRow>("testimonials")
     .insert({
       name: input.name,
@@ -85,8 +93,10 @@ export async function createTestimonial(
       trip: input.trip,
       quote: input.quote,
       rating: input.rating,
+      image_url: input.imageUrl ?? null,
       is_featured: input.isFeatured,
       is_active: input.isActive,
+      is_published: isPublished,
       display_order: input.displayOrder,
     })
     .returning("*");
@@ -115,8 +125,15 @@ export async function updateTestimonial(
   if (input.trip !== undefined) updates.trip = input.trip;
   if (input.quote !== undefined) updates.quote = input.quote;
   if (input.rating !== undefined) updates.rating = input.rating;
+  if (input.imageUrl !== undefined) updates.image_url = input.imageUrl;
   if (input.isFeatured !== undefined) updates.is_featured = input.isFeatured;
-  if (input.isActive !== undefined) updates.is_active = input.isActive;
+  if (input.isActive !== undefined) {
+    updates.is_active = input.isActive;
+    if (input.isPublished === undefined) {
+      updates.is_published = input.isActive;
+    }
+  }
+  if (input.isPublished !== undefined) updates.is_published = input.isPublished;
   if (input.displayOrder !== undefined)
     updates.display_order = input.displayOrder;
 

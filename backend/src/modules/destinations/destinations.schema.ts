@@ -15,6 +15,7 @@ export const createDestinationBodySchema = z.object({
   country: z.string().trim().min(2).max(120),
   tagline: z.string().trim().min(2).max(255),
   description: z.string().trim().min(10).max(5000),
+  highlights: z.array(z.string().trim().min(1).max(200)).default([]),
   imageUrl: imageUrlSchema,
   imagePublicId: z.string().trim().max(255).nullable().optional(),
   imageAlt: z.string().trim().min(2).max(255),
@@ -22,6 +23,7 @@ export const createDestinationBodySchema = z.object({
   startingPriceLabel: z.string().trim().min(1).max(64).optional(),
   isFeatured: z.boolean().default(true),
   isActive: z.boolean().default(true),
+  isPublished: z.boolean().optional(),
   displayOrder: z.coerce.number().int().min(0).default(0),
 });
 

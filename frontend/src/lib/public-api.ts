@@ -102,11 +102,12 @@ const FALLBACK_TESTIMONIALS: TestimonialRecord[] = TESTIMONIALS.map((t, idx) => 
 
 export async function getPublicSettings(): Promise<SiteSettingsRecord> {
   const res = await fetchPublicJson<{
-    status: "ok";
-    settings: SiteSettingsRecord;
-  }>("/settings");
+    success?: boolean;
+    data?: SiteSettingsRecord;
+    settings?: SiteSettingsRecord;
+  }>("/settings/public");
 
-  return res?.settings ?? FALLBACK_SETTINGS;
+  return res?.data ?? res?.settings ?? FALLBACK_SETTINGS;
 }
 
 export async function getPublicDestinations(options?: {
@@ -114,11 +115,12 @@ export async function getPublicDestinations(options?: {
 }): Promise<DestinationRecord[]> {
   const query = options?.featured ? "?featured=true" : "";
   const res = await fetchPublicJson<{
-    status: "ok";
-    destinations: DestinationRecord[];
+    success?: boolean;
+    data?: DestinationRecord[];
+    destinations?: DestinationRecord[];
   }>(`/destinations${query}`);
 
-  return res?.destinations ?? FALLBACK_DESTINATIONS;
+  return res?.data ?? res?.destinations ?? FALLBACK_DESTINATIONS;
 }
 
 export async function getPublicDestinationBySlug(slug: string): Promise<{
@@ -126,10 +128,21 @@ export async function getPublicDestinationBySlug(slug: string): Promise<{
   packages: TourPackageRecord[];
 } | null> {
   const res = await fetchPublicJson<{
-    status: "ok";
-    destination: DestinationRecord;
-    packages: TourPackageRecord[];
+    success?: boolean;
+    data?: {
+      destination: DestinationRecord;
+      packages: TourPackageRecord[];
+    };
+    destination?: DestinationRecord;
+    packages?: TourPackageRecord[];
   }>(`/destinations/${encodeURIComponent(slug)}`);
+
+  if (res?.data?.destination) {
+    return {
+      destination: res.data.destination,
+      packages: res.data.packages ?? [],
+    };
+  }
 
   if (res?.destination) {
     return { destination: res.destination, packages: res.packages ?? [] };
@@ -156,20 +169,26 @@ export async function getPublicPackages(options?: {
   const query = params.toString() ? `?${params.toString()}` : "";
 
   const res = await fetchPublicJson<{
-    status: "ok";
-    packages: TourPackageRecord[];
+    success?: boolean;
+    data?: TourPackageRecord[];
+    packages?: TourPackageRecord[];
   }>(`/packages${query}`);
 
-  return res?.packages ?? FALLBACK_PACKAGES;
+  return res?.data ?? res?.packages ?? FALLBACK_PACKAGES;
 }
 
 export async function getPublicPackageBySlug(
   slug: string
 ): Promise<TourPackageRecord | null> {
   const res = await fetchPublicJson<{
-    status: "ok";
-    package: TourPackageRecord;
+    success?: boolean;
+    data?: TourPackageRecord;
+    package?: TourPackageRecord;
   }>(`/packages/${encodeURIComponent(slug)}`);
+
+  if (res?.data) {
+    return res.data;
+  }
 
   if (res?.package) {
     return res.package;
@@ -183,9 +202,10 @@ export async function getPublicTestimonials(options?: {
 }): Promise<TestimonialRecord[]> {
   const query = options?.featured ? "?featured=true" : "";
   const res = await fetchPublicJson<{
-    status: "ok";
-    testimonials: TestimonialRecord[];
+    success?: boolean;
+    data?: TestimonialRecord[];
+    testimonials?: TestimonialRecord[];
   }>(`/testimonials${query}`);
 
-  return res?.testimonials ?? FALLBACK_TESTIMONIALS;
+  return res?.data ?? res?.testimonials ?? FALLBACK_TESTIMONIALS;
 }

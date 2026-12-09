@@ -1,0 +1,77 @@
+{
+  "info": {
+    "name": "ExploreWorld Travels — Public REST API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Public endpoints for ExploreWorld Travels Express.js REST API (v1)."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Destinations - List Published",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/destinations"
+      }
+    },
+    {
+      "name": "Destinations - Detail by Slug",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/destinations/kashmir"
+      }
+    },
+    {
+      "name": "Packages - List Published (Paginated & Filtered)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/packages?page=1&limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["packages"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "10" },
+            { "key": "destination", "value": "bali", "disabled": true },
+            { "key": "search", "value": "Paradise", "disabled": true },
+            { "key": "minPrice", "value": "20000", "disabled": true },
+            { "key": "maxPrice", "value": "50000", "disabled": true },
+            { "key": "featured", "value": "true", "disabled": true }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Packages - Detail by Slug (with Itinerary)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/packages/kashmir-escape"
+      }
+    },
+    {
+      "name": "Testimonials - List Published",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/testimonials"
+      }
+    },
+    {
+      "name": "Site Settings - Public",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/settings/public"
+      }
+    }
+  ]
+}

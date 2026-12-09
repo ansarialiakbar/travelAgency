@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { sendSuccess } from "../../utils/api-response";
 import type {
   CreateTestimonialBody,
   ListTestimonialsQuery,
@@ -22,7 +23,11 @@ export async function listPublicTestimonialsHandler(
     const testimonials = await listPublicTestimonials({
       featured: query.featured,
     });
-    res.status(200).json({ status: "ok", testimonials });
+    sendSuccess(res, {
+      message: "Testimonials fetched successfully",
+      data: testimonials,
+      meta: { total: testimonials.length },
+    });
   } catch (err) {
     next(err);
   }

@@ -11,8 +11,10 @@ export const createTestimonialBodySchema = z.object({
   trip: z.string().trim().min(2).max(150),
   quote: z.string().trim().min(10).max(2000),
   rating: z.coerce.number().int().min(1).max(5).default(5),
+  imageUrl: z.string().trim().nullable().optional(),
   isFeatured: z.boolean().default(true),
   isActive: z.boolean().default(true),
+  isPublished: z.boolean().optional(),
   displayOrder: z.coerce.number().int().min(0).default(0),
 });
 
