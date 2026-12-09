@@ -1,0 +1,36 @@
+import { Router } from "express";
+import { requireAdmin, requireAuth } from "../middleware/auth.middleware";
+import { authRouter } from "../modules/auth/auth.routes";
+import {
+  adminDestinationsRouter,
+  publicDestinationsRouter,
+} from "../modules/destinations/destinations.routes";
+import {
+  adminPackagesRouter,
+  publicPackagesRouter,
+} from "../modules/packages/packages.routes";
+import {
+  adminSettingsRouter,
+  publicSettingsRouter,
+} from "../modules/settings/settings.routes";
+import {
+  adminTestimonialsRouter,
+  publicTestimonialsRouter,
+} from "../modules/testimonials/testimonials.routes";
+
+export const v1Router = Router();
+
+// Auth routes
+v1Router.use("/auth", authRouter);
+
+// Public read routes
+v1Router.use("/destinations", publicDestinationsRouter);
+v1Router.use("/packages", publicPackagesRouter);
+v1Router.use("/testimonials", publicTestimonialsRouter);
+v1Router.use("/settings", publicSettingsRouter);
+
+// Admin protected routes
+v1Router.use("/admin/destinations", requireAuth, requireAdmin, adminDestinationsRouter);
+v1Router.use("/admin/packages", requireAuth, requireAdmin, adminPackagesRouter);
+v1Router.use("/admin/testimonials", requireAuth, requireAdmin, adminTestimonialsRouter);
+v1Router.use("/admin/settings", requireAuth, requireAdmin, adminSettingsRouter);

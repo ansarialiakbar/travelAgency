@@ -5,7 +5,7 @@ import { testDatabaseConnection } from "./config/db";
 import { env } from "./config/env";
 import { sessionMiddleware } from "./config/session";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
-import { authRouter } from "./modules/auth/auth.routes";
+import { v1Router } from "./routes/v1.routes";
 
 export const app = express();
 
@@ -45,7 +45,7 @@ app.get("/api/v1/health", async (_req, res) => {
   }
 });
 
-app.use("/api/v1/auth", authRouter);
+app.use("/api/v1", v1Router);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

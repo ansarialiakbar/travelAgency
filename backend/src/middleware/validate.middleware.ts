@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
-import type { AnyZodObject, ZodError } from "zod";
+import type { ZodError, ZodTypeAny } from "zod";
 
 interface ValidationSchemas {
-  body?: AnyZodObject;
-  params?: AnyZodObject;
-  query?: AnyZodObject;
+  body?: ZodTypeAny;
+  params?: ZodTypeAny;
+  query?: ZodTypeAny;
 }
 
 function formatZodError(error: ZodError): Record<string, string[]> {
