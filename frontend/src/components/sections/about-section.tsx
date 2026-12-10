@@ -1,22 +1,53 @@
 import { CheckCircle2, Globe2 } from "lucide-react";
 import { ABOUT_CONTENT } from "@/data/agency";
 
-export function AboutSection() {
+interface AboutSectionProps {
+  agencyName?: string | null;
+  tagline?: string | null;
+  aboutDescription?: string | null;
+  demoNotice?: string | null;
+}
+
+export function AboutSection({
+  agencyName,
+  tagline,
+  aboutDescription,
+  demoNotice,
+}: AboutSectionProps) {
+  const customParagraphs = aboutDescription?.trim()
+    ? aboutDescription
+        .trim()
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [];
+
+  const paragraphs =
+    customParagraphs.length > 0 ? customParagraphs : ABOUT_CONTENT.paragraphs;
+
+  const eyebrow = agencyName?.trim()
+    ? `About ${agencyName.trim()}`
+    : ABOUT_CONTENT.eyebrow;
+
+  const subtitle = demoNotice?.trim()
+    ? "Demo agency showcase profile"
+    : tagline?.trim() || "Curated holiday planning";
+
   return (
     <section id="about" className="border-y border-border-subtle bg-surface py-16 sm:py-20">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8">
         {/* Story Column */}
         <div className="lg:col-span-7">
           <p className="text-xs font-semibold uppercase tracking-widest text-teal-dark">
-            {ABOUT_CONTENT.eyebrow}
+            {eyebrow}
           </p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-navy sm:text-3xl">
             {ABOUT_CONTENT.heading}
           </h2>
 
           <div className="mt-5 space-y-4 text-base leading-relaxed text-ink">
-            {ABOUT_CONTENT.paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
+            {paragraphs.map((paragraph, idx) => (
+              <p key={idx}>{paragraph}</p>
             ))}
           </div>
 
@@ -47,9 +78,7 @@ export function AboutSection() {
                 <h3 className="text-base font-bold text-navy">
                   How We Approach Every Trip
                 </h3>
-                <p className="text-xs text-ink-muted">
-                  Fictional agency showcase profile
-                </p>
+                <p className="text-xs text-ink-muted">{subtitle}</p>
               </div>
             </div>
 

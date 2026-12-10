@@ -3,18 +3,27 @@ import { validateRequest } from "../../middleware/validate.middleware";
 import { slugParamSchema, uuidParamSchema } from "../../utils/schemas";
 import {
   createPackageHandler,
+  createPackageItineraryDayHandler,
   deletePackageHandler,
+  deletePackageItineraryDayHandler,
   getAdminPackageByIdHandler,
   getPublicPackageBySlugHandler,
   listAdminPackagesHandler,
+  listPackageItineraryHandler,
   listPublicPackagesHandler,
+  reorderPackageItineraryHandler,
   updatePackageHandler,
+  updatePackageItineraryDayHandler,
   updatePackageStatusHandler,
 } from "./packages.controller";
 import {
+  createItineraryDayBodySchema,
   createPackageBodySchema,
   listAdminPackagesQuerySchema,
   listPublicPackagesQuerySchema,
+  packageDayParamSchema,
+  reorderItineraryBodySchema,
+  updateItineraryDayBodySchema,
   updatePackageBodySchema,
   updatePackageStatusBodySchema,
 } from "./packages.schema";
@@ -67,4 +76,38 @@ adminPackagesRouter.delete(
   "/:id",
   validateRequest({ params: uuidParamSchema }),
   deletePackageHandler
+);
+adminPackagesRouter.get(
+  "/:id/itinerary",
+  validateRequest({ params: uuidParamSchema }),
+  listPackageItineraryHandler
+);
+adminPackagesRouter.post(
+  "/:id/itinerary",
+  validateRequest({
+    params: uuidParamSchema,
+    body: createItineraryDayBodySchema,
+  }),
+  createPackageItineraryDayHandler
+);
+adminPackagesRouter.put(
+  "/:id/itinerary/reorder",
+  validateRequest({
+    params: uuidParamSchema,
+    body: reorderItineraryBodySchema,
+  }),
+  reorderPackageItineraryHandler
+);
+adminPackagesRouter.patch(
+  "/:id/itinerary/:dayId",
+  validateRequest({
+    params: packageDayParamSchema,
+    body: updateItineraryDayBodySchema,
+  }),
+  updatePackageItineraryDayHandler
+);
+adminPackagesRouter.delete(
+  "/:id/itinerary/:dayId",
+  validateRequest({ params: packageDayParamSchema }),
+  deletePackageItineraryDayHandler
 );

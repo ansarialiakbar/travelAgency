@@ -1,14 +1,16 @@
 import { Info, Quote, Star } from "lucide-react";
-import { fetchPublicTestimonials } from "@/lib/public-api";
+import { fetchPublicSettings, fetchPublicTestimonials } from "@/lib/public-api";
 import {
   PublicEmptyState,
   PublicErrorState,
 } from "@/components/ui/public-states";
 
 export async function TestimonialsSection() {
-  const { ok, testimonials, error } = await fetchPublicTestimonials({
-    featured: true,
-  });
+  const [{ ok, testimonials, error }, { settings }] = await Promise.all([
+    fetchPublicTestimonials({ featured: true }),
+    fetchPublicSettings(),
+  ]);
+  const isDemoMode = Boolean(settings.demoNotice?.trim());
 
   return (
     <section className="bg-canvas py-16 sm:py-20">
@@ -29,7 +31,9 @@ export async function TestimonialsSection() {
 
           <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-border-subtle bg-surface px-3 py-1 text-xs font-medium text-ink-muted md:self-auto">
             <Info className="h-3.5 w-3.5 text-teal-dark" aria-hidden="true" />
-            Verified Trip Highlights
+            {isDemoMode
+              ? "Fictional Sample Testimonials (Demo)"
+              : "Customer Testimonials"}
           </span>
         </div>
 

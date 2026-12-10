@@ -20,6 +20,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+const optionalUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) =>
+      val.length === 0 ||
+      val.startsWith("https://") ||
+      val.startsWith("http://"),
+    "Social link URLs must start with https:// or http://"
+  );
+
 const settingsFormSchema = z.object({
   agencyName: z.string().trim().min(2, "Agency name is required"),
   tagline: z.string().trim().min(2, "Tagline is required"),
@@ -40,6 +51,13 @@ const settingsFormSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
   address: z.string().trim().min(5, "Office address is required"),
   businessHours: z.string().trim().min(3, "Business hours are required"),
+  heroTitle: z.string().trim().max(255).nullable().optional(),
+  heroDescription: z.string().trim().max(2000).nullable().optional(),
+  aboutDescription: z.string().trim().max(5000).nullable().optional(),
+  socialInstagram: optionalUrlSchema,
+  socialFacebook: optionalUrlSchema,
+  socialYoutube: optionalUrlSchema,
+  socialLinkedin: optionalUrlSchema,
   demoNotice: z.string().trim().nullable().optional(),
 });
 
@@ -53,6 +71,13 @@ interface SettingsFormState {
   email: string;
   address: string;
   businessHours: string;
+  heroTitle: string;
+  heroDescription: string;
+  aboutDescription: string;
+  socialInstagram: string;
+  socialFacebook: string;
+  socialYoutube: string;
+  socialLinkedin: string;
   demoNotice: string;
 }
 
@@ -68,6 +93,13 @@ export default function AdminSettingsPage() {
     email: "",
     address: "",
     businessHours: "",
+    heroTitle: "",
+    heroDescription: "",
+    aboutDescription: "",
+    socialInstagram: "",
+    socialFacebook: "",
+    socialYoutube: "",
+    socialLinkedin: "",
     demoNotice: "",
   });
   const [loading, setLoading] = useState(true);
@@ -95,6 +127,13 @@ export default function AdminSettingsPage() {
           email: s.email,
           address: s.address,
           businessHours: s.businessHours,
+          heroTitle: s.heroTitle ?? "",
+          heroDescription: s.heroDescription ?? "",
+          aboutDescription: s.aboutDescription ?? "",
+          socialInstagram: s.socialLinks?.instagram ?? "",
+          socialFacebook: s.socialLinks?.facebook ?? "",
+          socialYoutube: s.socialLinks?.youtube ?? "",
+          socialLinkedin: s.socialLinks?.linkedin ?? "",
           demoNotice: s.demoNotice ?? "",
         });
       })
@@ -122,6 +161,9 @@ export default function AdminSettingsPage() {
     const parsed = settingsFormSchema.safeParse({
       ...form,
       logoUrl: form.logoUrl.trim() || null,
+      heroTitle: form.heroTitle.trim() || null,
+      heroDescription: form.heroDescription.trim() || null,
+      aboutDescription: form.aboutDescription.trim() || null,
       demoNotice: form.demoNotice.trim() || null,
     });
 
@@ -133,6 +175,32 @@ export default function AdminSettingsPage() {
       return;
     }
 
+    const socialLinks: Record<string, string> = {};
+    if (parsed.data.socialInstagram)
+      socialLinks.instagram = parsed.data.socialInstagram;
+    if (parsed.data.socialFacebook)
+      socialLinks.facebook = parsed.data.socialFacebook;
+    if (parsed.data.socialYoutube) socialLinks.youtube = parsed.data.socialYoutube;
+    if (parsed.data.socialLinkedin)
+      socialLinks.linkedin = parsed.data.socialLinkedin;
+
+    const payload = {
+      agencyName: parsed.data.agencyName,
+      tagline: parsed.data.tagline,
+      description: parsed.data.description,
+      logoUrl: parsed.data.logoUrl,
+      whatsappNumber: parsed.data.whatsappNumber,
+      phoneDisplay: parsed.data.phoneDisplay,
+      email: parsed.data.email,
+      address: parsed.data.address,
+      businessHours: parsed.data.businessHours,
+      heroTitle: parsed.data.heroTitle,
+      heroDescription: parsed.data.heroDescription,
+      aboutDescription: parsed.data.aboutDescription,
+      socialLinks,
+      demoNotice: parsed.data.demoNotice,
+    };
+
     setSaving(true);
     try {
       const res = await apiRequest<{
@@ -140,7 +208,7 @@ export default function AdminSettingsPage() {
         settings: SiteSettingsRecord;
       }>("/admin/settings", {
         method: "PATCH",
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify(payload),
       });
       setForm((prev) => ({
         ...prev,
@@ -291,7 +359,9 @@ export default function AdminSettingsPage() {
             />
 
             <div className="space-y-1.5">
-              <Label htmlFor="set-description">Agency Description *</Label>
+              <Label htmlFor="set-description">
+                Short Agency Description (Footer &amp; SEO) *
+              </Label>
               <Textarea
                 id="set-description"
                 rows={3}
@@ -301,6 +371,108 @@ export default function AdminSettingsPage() {
                 }
                 required
               />
+            </div>
+
+            <div className="space-y-4 rounded-lg border border-border bg-canvas p-4">
+              <p className="text-sm font-semibold text-navy">
+                Homepage Hero &amp; About Content
+              </p>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="set-hero-title">Hero Heading</Label>
+                <Input
+                  id="set-hero-title"
+                  placeholder="Explore the World, One Journey at a Time."
+                  value={form.heroTitle}
+                  onChange={(e) =>
+                    setForm({ ...form, heroTitle: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="set-hero-desc">Hero Description</Label>
+                <Textarea
+                  id="set-hero-desc"
+                  rows={2}
+                  placeholder="Discover unforgettable destinations, carefully planned holidays..."
+                  value={form.heroDescription}
+                  onChange={(e) =>
+                    setForm({ ...form, heroDescription: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="set-about-desc">
+                  About Section Copy (Homepage &amp; /about)
+                </Label>
+                <Textarea
+                  id="set-about-desc"
+                  rows={4}
+                  placeholder="Tell travellers about your agency story and planning approach..."
+                  value={form.aboutDescription}
+                  onChange={(e) =>
+                    setForm({ ...form, aboutDescription: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-4 rounded-lg border border-border bg-canvas p-4">
+              <p className="text-sm font-semibold text-navy">
+                Social Media Links (Optional)
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-ig">Instagram URL</Label>
+                  <Input
+                    id="set-ig"
+                    type="url"
+                    placeholder="https://instagram.com/..."
+                    value={form.socialInstagram}
+                    onChange={(e) =>
+                      setForm({ ...form, socialInstagram: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-fb">Facebook URL</Label>
+                  <Input
+                    id="set-fb"
+                    type="url"
+                    placeholder="https://facebook.com/..."
+                    value={form.socialFacebook}
+                    onChange={(e) =>
+                      setForm({ ...form, socialFacebook: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-yt">YouTube URL</Label>
+                  <Input
+                    id="set-yt"
+                    type="url"
+                    placeholder="https://youtube.com/@..."
+                    value={form.socialYoutube}
+                    onChange={(e) =>
+                      setForm({ ...form, socialYoutube: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-li">LinkedIn URL</Label>
+                  <Input
+                    id="set-li"
+                    type="url"
+                    placeholder="https://linkedin.com/company/..."
+                    value={form.socialLinkedin}
+                    onChange={(e) =>
+                      setForm({ ...form, socialLinkedin: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="space-y-1.5">

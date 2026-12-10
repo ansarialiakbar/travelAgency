@@ -94,6 +94,7 @@ Authentication uses **PostgreSQL-backed HTTP-only cookies** (`ew_sid`) with CSRF
 - `POST /auth/change-password` — Verifies current password via Argon2id, hashes new password, revokes other active sessions, and regenerates session ID
 - `GET/POST/PATCH/DELETE /admin/destinations`
 - `GET/POST/PATCH/DELETE /admin/packages` & `PATCH /admin/packages/:id/status` (admin list supports `?search=`, `?destinationId=`, `?status=all|published|unpublished`, `?sortBy=displayOrder|createdAt|price|title`, `?sortOrder=asc|desc`, `?page=`, `?limit=`; `DELETE` automatically archives/unpublishes packages referenced by `bookings`)
+- `GET/POST /admin/packages/:id/itinerary`, `PATCH/DELETE /admin/packages/:id/itinerary/:dayId`, `PUT /admin/packages/:id/itinerary/reorder` — Dedicated day-by-day itinerary builder enforcing unique sequential `dayNumber` per package and syncing `package_itineraries` with `packages.itinerary`
 - `GET/POST/PATCH/DELETE /admin/testimonials`
 - `GET/PATCH /admin/settings`
 - `GET /admin/enquiries` — Supports `?status=new|contacted|follow_up|quoted|converted|cancelled|closed`, `?search=`, `?dateFrom=YYYY-MM-DD`, `?dateTo=YYYY-MM-DD`, `?assignedAdminId=`, `?page=`, `?limit=`

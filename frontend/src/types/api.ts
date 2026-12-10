@@ -35,6 +35,17 @@ export interface ItineraryItem {
   imageUrl?: string | null;
 }
 
+export interface PackageItineraryDayRecord {
+  id: string;
+  packageId: string;
+  dayNumber: number;
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PackageDestinationSummary {
   id: string;
   slug: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ChevronLeft,
@@ -8,6 +9,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Route,
   Trash2,
   Upload,
   X,
@@ -728,6 +730,12 @@ export default function AdminPackagesPage() {
               <span className="hidden xl:inline">
                 {isPub ? "Unpublish" : "Publish"}
               </span>
+            </Button>
+            <Button asChild variant="outline" size="sm" title="Manage day-by-day itinerary">
+              <Link href={`/admin/packages/${pkg.id}/itinerary`}>
+                <Route className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Itinerary</span>
+              </Link>
             </Button>
             <Button
               type="button"

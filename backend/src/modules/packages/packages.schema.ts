@@ -162,6 +162,69 @@ export const updatePackageStatusBodySchema = z
     }
   );
 
+export const packageDayParamSchema = z.object({
+  id: z.string().uuid("Invalid package ID"),
+  dayId: z.string().uuid("Invalid itinerary day ID"),
+});
+
+export const createItineraryDayBodySchema = z.object({
+  dayNumber: z.coerce
+    .number()
+    .int("Day number must be a whole number")
+    .min(1, "Day number must be at least 1")
+    .max(60, "Day number cannot exceed 60")
+    .optional(),
+  title: z.string().trim().min(2, "Day title is required").max(200),
+  description: z
+    .string()
+    .trim()
+    .min(2, "Day description is required")
+    .max(4000),
+  imageUrl: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null)),
+});
+
+export const updateItineraryDayBodySchema = z
+  .object({
+    dayNumber: z.coerce.number().int().min(1).max(60).optional(),
+    title: z.string().trim().min(2).max(200).optional(),
+    description: z.string().trim().min(2).max(4000).optional(),
+    imageUrl: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .transform((val) => {
+        if (val === undefined) return undefined;
+        return val && val.length > 0 ? val : null;
+      }),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one itinerary field to update",
+  });
+
+export const reorderItineraryBodySchema = z.object({
+  orderedDayIds: z
+    .array(z.string().uuid("Invalid itinerary day ID"))
+    .min(1, "Provide at least one itinerary day ID to reorder")
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Duplicate itinerary day IDs are not allowed"
+    ),
+});
+
+export type CreateItineraryDayBody = z.infer<
+  typeof createItineraryDayBodySchema
+>;
+export type UpdateItineraryDayBody = z.infer<
+  typeof updateItineraryDayBodySchema
+>;
+export type ReorderItineraryBody = z.infer<typeof reorderItineraryBodySchema>;
+
 export type ItineraryItem = z.infer<typeof itineraryItemSchema>;
 export type ListPublicPackagesQuery = z.infer<
   typeof listPublicPackagesQuerySchema

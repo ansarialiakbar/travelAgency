@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Globe, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { TestimonialRecord } from "@/types/api";
 import { useAdminUser } from "@/components/admin/admin-shell";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import { StatusBadge } from "@/components/admin/status-badge";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +42,7 @@ const testimonialFormSchema = z.object({
   rating: z.coerce.number().int().min(1).max(5),
   imageUrl: z.string().trim().nullable().optional(),
   isFeatured: z.boolean(),
-  isActive: z.boolean(),
+  isPublished: z.boolean(),
   displayOrder: z.coerce.number().int().min(0),
 });
 
@@ -52,7 +54,7 @@ interface TestimonialFormState {
   rating: string;
   imageUrl: string;
   isFeatured: boolean;
-  isActive: boolean;
+  isPublished: boolean;
   displayOrder: string;
 }
 
@@ -64,7 +66,7 @@ const EMPTY_FORM: TestimonialFormState = {
   rating: "5",
   imageUrl: "",
   isFeatured: true,
-  isActive: true,
+  isPublished: true,
   displayOrder: "0",
 };
 
@@ -82,7 +84,11 @@ export default function AdminTestimonialsPage() {
   const [form, setForm] = useState<TestimonialFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TestimonialRecord | null>(
+    null
+  );
+  const [deleting, setDeleting] = useState(false);
 
   const fetchTestimonials = useCallback(async () => {
     const res = await apiRequest<{
@@ -153,7 +159,7 @@ export default function AdminTestimonialsPage() {
       rating: String(item.rating),
       imageUrl: item.imageUrl ?? "",
       isFeatured: item.isFeatured,
-      isActive: item.isActive,
+      isPublished: item.isPublished ?? item.isActive,
       displayOrder: String(item.displayOrder),
     });
     setFormError(null);
@@ -173,12 +179,17 @@ export default function AdminTestimonialsPage() {
       return;
     }
 
+    const payload = {
+      ...parsed.data,
+      isActive: parsed.data.isPublished,
+    };
+
     setSaving(true);
     try {
       if (editingId) {
         await apiRequest(`/admin/testimonials/${editingId}`, {
           method: "PATCH",
-          body: JSON.stringify(parsed.data),
+          body: JSON.stringify(payload),
         });
         setBanner({
           variant: "success",
@@ -187,7 +198,7 @@ export default function AdminTestimonialsPage() {
       } else {
         await apiRequest("/admin/testimonials", {
           method: "POST",
-          body: JSON.stringify(parsed.data),
+          body: JSON.stringify(payload),
         });
         setBanner({
           variant: "success",
@@ -206,21 +217,54 @@ export default function AdminTestimonialsPage() {
     }
   };
 
-  const handleDelete = async (item: TestimonialRecord) => {
-    if (!window.confirm(`Delete testimonial from "${item.name}"?`)) {
-      return;
-    }
-
-    setDeletingId(item.id);
+  const handleTogglePublished = async (item: TestimonialRecord) => {
+    const currentlyPublished = item.isPublished ?? item.isActive;
+    const nextPublished = !currentlyPublished;
+    setTogglingId(item.id);
     setBanner(null);
+
     try {
       await apiRequest(`/admin/testimonials/${item.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          isPublished: nextPublished,
+          isActive: nextPublished,
+        }),
+      });
+      setBanner({
+        variant: "success",
+        message: `"${item.name}" is now ${
+          nextPublished ? "published" : "unpublished (hidden from public site)"
+        }.`,
+      });
+      await loadTestimonials();
+    } catch (err) {
+      setBanner({
+        variant: "error",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to update visibility",
+      });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    setDeleting(true);
+    setBanner(null);
+    try {
+      await apiRequest(`/admin/testimonials/${deleteTarget.id}`, {
         method: "DELETE",
       });
       setBanner({
         variant: "success",
-        message: `Deleted testimonial from "${item.name}".`,
+        message: `Deleted testimonial from "${deleteTarget.name}".`,
       });
+      setDeleteTarget(null);
       await loadTestimonials();
     } catch (err) {
       setBanner({
@@ -231,7 +275,7 @@ export default function AdminTestimonialsPage() {
             : "Failed to delete testimonial",
       });
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   };
 
@@ -243,7 +287,7 @@ export default function AdminTestimonialsPage() {
             Testimonials
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage traveller reviews featured on the website.
+            Only publish genuine traveller reviews authorized for public display. Seeded sample entries are fictional demo data and should be replaced or unpublished before launch.
           </p>
         </div>
         <Button type="button" onClick={openCreateModal}>
@@ -302,11 +346,18 @@ export default function AdminTestimonialsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1.5">
-                        <Badge
-                          variant={item.isActive ? "success" : "secondary"}
-                        >
-                          {item.isActive ? "Active" : "Hidden"}
-                        </Badge>
+                        <StatusBadge
+                          status={
+                            (item.isPublished ?? item.isActive)
+                              ? "published"
+                              : "hidden"
+                          }
+                          label={
+                            (item.isPublished ?? item.isActive)
+                              ? "Published"
+                              : "Unpublished"
+                          }
+                        />
                         {item.isFeatured && (
                           <Badge variant="outline">Featured</Badge>
                         )}
@@ -314,6 +365,22 @@ export default function AdminTestimonialsPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={togglingId === item.id}
+                          onClick={() => handleTogglePublished(item)}
+                        >
+                          {togglingId === item.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Globe className="h-3.5 w-3.5" />
+                          )}
+                          {(item.isPublished ?? item.isActive)
+                            ? "Unpublish"
+                            : "Publish"}
+                        </Button>
                         <Button
                           type="button"
                           variant="outline"
@@ -327,8 +394,7 @@ export default function AdminTestimonialsPage() {
                           type="button"
                           variant="destructive"
                           size="sm"
-                          disabled={deletingId === item.id}
-                          onClick={() => handleDelete(item)}
+                          onClick={() => setDeleteTarget(item)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -447,12 +513,12 @@ export default function AdminTestimonialsPage() {
             <div className="flex flex-wrap gap-6 rounded-lg border border-border bg-canvas px-4 py-3">
               <label className="flex items-center gap-2.5 text-sm font-medium">
                 <Switch
-                  checked={form.isActive}
+                  checked={form.isPublished}
                   onCheckedChange={(checked) =>
-                    setForm({ ...form, isActive: checked })
+                    setForm({ ...form, isPublished: checked })
                   }
                 />
-                <span>Active</span>
+                <span>Published (Authorized for Public Website)</span>
               </label>
 
               <label className="flex items-center gap-2.5 text-sm font-medium">
@@ -462,7 +528,7 @@ export default function AdminTestimonialsPage() {
                     setForm({ ...form, isFeatured: checked })
                   }
                 />
-                <span>Featured</span>
+                <span>Featured on Homepage</span>
               </label>
             </div>
 
@@ -490,6 +556,23 @@ export default function AdminTestimonialsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete Testimonial"
+        description={
+          deleteTarget
+            ? `Permanently delete the testimonial from "${deleteTarget.name}"? You can also Unpublish it instead to archive from the public website.`
+            : ""
+        }
+        confirmLabel="Delete Testimonial"
+        destructive
+        loading={deleting}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

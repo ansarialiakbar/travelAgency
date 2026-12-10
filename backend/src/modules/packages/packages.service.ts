@@ -1,12 +1,15 @@
+import type { Knex } from "knex";
 import { db, withTransaction } from "../../config/db";
 import { AppError } from "../../middleware/error.middleware";
 import { formatInrAmount, toSlug } from "../../utils/slug";
 import { safeCleanupCloudinaryImage } from "../uploads/uploads.service";
 import type {
+  CreateItineraryDayBody,
   CreatePackageBody,
   ItineraryItem,
   ListAdminPackagesQuery,
   ListPublicPackagesQuery,
+  UpdateItineraryDayBody,
   UpdatePackageBody,
   UpdatePackageStatusBody,
 } from "./packages.schema";
@@ -782,4 +785,282 @@ export async function deletePackage(id: string): Promise<{
   return outcome.package
     ? { archived: outcome.archived, package: outcome.package }
     : { archived: outcome.archived };
+}
+
+export interface PackageItineraryDayDto {
+  id: string;
+  packageId: string;
+  dayNumber: number;
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+function mapItineraryDayRow(
+  row: Record<string, unknown>
+): PackageItineraryDayDto {
+  return {
+    id: String(row.id),
+    packageId: String(row.package_id),
+    dayNumber: Number(row.day_number),
+    title: String(row.title),
+    description: String(row.description),
+    imageUrl: row.image_url != null ? String(row.image_url) : null,
+    createdAt: row.created_at as Date,
+    updatedAt: row.updated_at as Date,
+  };
+}
+
+async function syncPackageJsonItinerary(
+  trx: Knex.Transaction,
+  packageId: string
+): Promise<PackageItineraryDayDto[]> {
+  const rows = await trx("package_itineraries")
+    .where({ package_id: packageId })
+    .orderBy("day_number", "asc");
+
+  const dtoList = rows.map(mapItineraryDayRow);
+  const compactJson: ItineraryItem[] = dtoList.map((d) => ({
+    day: d.dayNumber,
+    title: d.title,
+    description: d.description,
+    imageUrl: d.imageUrl,
+  }));
+
+  await trx("packages")
+    .where({ id: packageId })
+    .update({
+      itinerary: JSON.stringify(compactJson),
+      updated_at: new Date(),
+    });
+
+  return dtoList;
+}
+
+export async function listPackageItineraryDays(packageId: string): Promise<{
+  package: {
+    id: string;
+    slug: string;
+    title: string;
+    duration: string;
+    isPublished: boolean;
+  };
+  days: PackageItineraryDayDto[];
+}> {
+  const pkg = await db<PackageRow>("packages")
+    .where({ id: packageId })
+    .first("id", "slug", "title", "name", "duration", "is_published", "itinerary");
+
+  if (!pkg) {
+    throw new AppError("Tour package not found", 404);
+  }
+
+  let rows = await db("package_itineraries")
+    .where({ package_id: packageId })
+    .orderBy("day_number", "asc");
+
+  // Hydrate normalized table from legacy JSON itinerary if empty
+  if (rows.length === 0) {
+    const legacyItems = asItineraryArray(pkg.itinerary);
+    if (legacyItems.length > 0) {
+      rows = await withTransaction(async (trx) => {
+        const seen = new Set<number>();
+        let nextDay = 1;
+        for (const item of legacyItems) {
+          let dayNum = item.day >= 1 ? item.day : nextDay;
+          while (seen.has(dayNum)) {
+            dayNum += 1;
+          }
+          seen.add(dayNum);
+          nextDay = dayNum + 1;
+          await trx("package_itineraries").insert({
+            package_id: packageId,
+            day_number: dayNum,
+            title: item.title,
+            description: item.description,
+            image_url: item.imageUrl ?? null,
+          });
+        }
+        return trx("package_itineraries")
+          .where({ package_id: packageId })
+          .orderBy("day_number", "asc");
+      });
+    }
+  }
+
+  return {
+    package: {
+      id: pkg.id,
+      slug: pkg.slug,
+      title: pkg.title ?? pkg.name,
+      duration: pkg.duration,
+      isPublished: pkg.is_published,
+    },
+    days: rows.map(mapItineraryDayRow),
+  };
+}
+
+export async function createPackageItineraryDay(
+  packageId: string,
+  input: CreateItineraryDayBody
+): Promise<PackageItineraryDayDto[]> {
+  return withTransaction(async (trx) => {
+    const pkg = await trx("packages").where({ id: packageId }).first("id");
+    if (!pkg) {
+      throw new AppError("Tour package not found", 404);
+    }
+
+    let resolvedDayNumber = input.dayNumber;
+    if (resolvedDayNumber === undefined) {
+      const maxRow = await trx("package_itineraries")
+        .where({ package_id: packageId })
+        .max<{ max_day: number | null }>("day_number as max_day")
+        .first();
+      resolvedDayNumber = Number(maxRow?.max_day ?? 0) + 1;
+    } else {
+      const conflict = await trx("package_itineraries")
+        .where({ package_id: packageId, day_number: resolvedDayNumber })
+        .first("id");
+      if (conflict) {
+        throw new AppError(
+          `Day ${resolvedDayNumber} already exists for this package. Choose another day number or use reorder.`,
+          409
+        );
+      }
+    }
+
+    await trx("package_itineraries").insert({
+      package_id: packageId,
+      day_number: resolvedDayNumber,
+      title: input.title,
+      description: input.description,
+      image_url: input.imageUrl ?? null,
+    });
+
+    return syncPackageJsonItinerary(trx, packageId);
+  });
+}
+
+export async function updatePackageItineraryDay(
+  packageId: string,
+  dayId: string,
+  input: UpdateItineraryDayBody
+): Promise<PackageItineraryDayDto[]> {
+  return withTransaction(async (trx) => {
+    const existing = await trx("package_itineraries")
+      .where({ id: dayId, package_id: packageId })
+      .forUpdate()
+      .first();
+
+    if (!existing) {
+      throw new AppError("Itinerary day not found for this package", 404);
+    }
+
+    if (
+      input.dayNumber !== undefined &&
+      input.dayNumber !== existing.day_number
+    ) {
+      const conflict = await trx("package_itineraries")
+        .where({ package_id: packageId, day_number: input.dayNumber })
+        .whereNot({ id: dayId })
+        .first("id");
+      if (conflict) {
+        throw new AppError(
+          `Day ${input.dayNumber} already exists for this package. Use reorder controls to swap positions cleanly.`,
+          409
+        );
+      }
+    }
+
+    const updates: Record<string, unknown> = {
+      updated_at: new Date(),
+    };
+    if (input.dayNumber !== undefined) updates.day_number = input.dayNumber;
+    if (input.title !== undefined) updates.title = input.title;
+    if (input.description !== undefined) updates.description = input.description;
+    if (input.imageUrl !== undefined) updates.image_url = input.imageUrl;
+
+    await trx("package_itineraries").where({ id: dayId }).update(updates);
+    return syncPackageJsonItinerary(trx, packageId);
+  });
+}
+
+export async function deletePackageItineraryDay(
+  packageId: string,
+  dayId: string
+): Promise<PackageItineraryDayDto[]> {
+  return withTransaction(async (trx) => {
+    const deleted = await trx("package_itineraries")
+      .where({ id: dayId, package_id: packageId })
+      .del();
+
+    if (deleted === 0) {
+      throw new AppError("Itinerary day not found for this package", 404);
+    }
+
+    // Resequence remaining days cleanly to 1..N without leaving gaps
+    const remaining = await trx("package_itineraries")
+      .where({ package_id: packageId })
+      .orderBy("day_number", "asc")
+      .select("id");
+
+    if (remaining.length > 0) {
+      await trx("package_itineraries")
+        .where({ package_id: packageId })
+        .update({ day_number: trx.raw("day_number + 10000") });
+
+      for (let idx = 0; idx < remaining.length; idx++) {
+        await trx("package_itineraries")
+          .where({ id: remaining[idx].id })
+          .update({ day_number: idx + 1, updated_at: new Date() });
+      }
+    }
+
+    return syncPackageJsonItinerary(trx, packageId);
+  });
+}
+
+export async function reorderPackageItineraryDays(
+  packageId: string,
+  orderedDayIds: string[]
+): Promise<PackageItineraryDayDto[]> {
+  return withTransaction(async (trx) => {
+    const existingRows = await trx("package_itineraries")
+      .where({ package_id: packageId })
+      .forUpdate()
+      .select("id");
+
+    if (existingRows.length === 0) {
+      throw new AppError("No itinerary days found for this package", 404);
+    }
+
+    const existingIds = new Set(existingRows.map((r) => String(r.id)));
+    if (
+      orderedDayIds.length !== existingIds.size ||
+      orderedDayIds.some((id) => !existingIds.has(id))
+    ) {
+      throw new AppError(
+        "Reorder list must include every itinerary day for this package exactly once.",
+        400
+      );
+    }
+
+    // Shift to temporary offset first so UNIQUE(package_id, day_number) never conflicts mid-update
+    await trx("package_itineraries")
+      .where({ package_id: packageId })
+      .update({ day_number: trx.raw("day_number + 10000") });
+
+    for (let idx = 0; idx < orderedDayIds.length; idx++) {
+      await trx("package_itineraries")
+        .where({ id: orderedDayIds[idx], package_id: packageId })
+        .update({
+          day_number: idx + 1,
+          updated_at: new Date(),
+        });
+    }
+
+    return syncPackageJsonItinerary(trx, packageId);
+  });
 }

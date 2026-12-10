@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SITE_CONFIG } from "@/lib/config";
+import { fetchPublicSettings } from "@/lib/public-api";
 import { HeroSection } from "@/components/sections/hero-section";
 import { DestinationsSection } from "@/components/sections/destinations-section";
 import { PackagesSection } from "@/components/sections/packages-section";
@@ -10,15 +11,50 @@ import { TestimonialsSection } from "@/components/sections/testimonials-section"
 import { ContactSection } from "@/components/sections/contact-section";
 import { CardGridSkeleton } from "@/components/ui/public-states";
 
-export const metadata: Metadata = {
-  title: {
-    absolute: `${SITE_CONFIG.agencyName} | ${SITE_CONFIG.tagline}`,
-  },
-  description: SITE_CONFIG.description,
-  alternates: {
-    canonical: "/",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await fetchPublicSettings();
+  const title = `${settings.agencyName || SITE_CONFIG.agencyName} | ${
+    settings.tagline || SITE_CONFIG.tagline
+  }`;
+  const description = settings.description || SITE_CONFIG.description;
+
+  return {
+    title: {
+      absolute: title,
+    },
+    description,
+    openGraph: {
+      title,
+      description,
+    },
+    alternates: {
+      canonical: "/",
+    },
+  };
+}
+
+async function DynamicHeroSection() {
+  const { settings } = await fetchPublicSettings();
+  return (
+    <HeroSection
+      tagline={settings.tagline}
+      heroTitle={settings.heroTitle}
+      heroDescription={settings.heroDescription}
+    />
+  );
+}
+
+async function DynamicAboutSection() {
+  const { settings } = await fetchPublicSettings();
+  return (
+    <AboutSection
+      agencyName={settings.agencyName}
+      tagline={settings.tagline}
+      aboutDescription={settings.aboutDescription ?? settings.description}
+      demoNotice={settings.demoNotice}
+    />
+  );
+}
 
 function SectionSkeleton({
   columns,
@@ -39,7 +75,9 @@ function SectionSkeleton({
 export default function Home() {
   return (
     <>
-      <HeroSection />
+      <Suspense fallback={<HeroSection />}>
+        <DynamicHeroSection />
+      </Suspense>
       <Suspense fallback={<SectionSkeleton columns={4} count={4} />}>
         <DestinationsSection />
       </Suspense>
@@ -47,7 +85,9 @@ export default function Home() {
         <PackagesSection />
       </Suspense>
       <WhyChooseUs />
-      <AboutSection />
+      <Suspense fallback={<AboutSection />}>
+        <DynamicAboutSection />
+      </Suspense>
       <Suspense fallback={<SectionSkeleton columns={3} count={3} />}>
         <TestimonialsSection />
       </Suspense>

@@ -1,7 +1,25 @@
 import Image from "next/image";
 import { ArrowRight, MapPin } from "lucide-react";
 
-export function HeroSection() {
+interface HeroSectionProps {
+  tagline?: string | null;
+  heroTitle?: string | null;
+  heroDescription?: string | null;
+}
+
+export function HeroSection({
+  tagline,
+  heroTitle,
+  heroDescription,
+}: HeroSectionProps) {
+  const displayBadge =
+    tagline?.trim() || "Tailored Domestic & International Holidays";
+  const displayHeading =
+    heroTitle?.trim() || "Explore the World, One Journey at a Time.";
+  const displayDescription =
+    heroDescription?.trim() ||
+    "Discover unforgettable destinations, carefully planned holidays, and travel experiences designed around you.";
+
   return (
     <section
       id="home"
@@ -28,16 +46,15 @@ export function HeroSection() {
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-navy/60 px-3.5 py-1.5 text-xs font-medium text-teal-soft">
             <MapPin className="h-3.5 w-3.5 text-teal-soft" aria-hidden="true" />
-            <span>Tailored Domestic &amp; International Holidays</span>
+            <span>{displayBadge}</span>
           </div>
 
           <h1 className="mt-5 text-3xl font-bold leading-tight tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
-            Explore the World, One Journey at a Time.
+            {displayHeading}
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
-            Discover unforgettable destinations, carefully planned holidays, and
-            travel experiences designed around you.
+            {displayDescription}
           </p>
 
           <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
