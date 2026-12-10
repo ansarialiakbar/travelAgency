@@ -15,7 +15,10 @@ type KnownStatus =
   | "featured"
   | "pending"
   | "confirmed"
-  | "completed";
+  | "completed"
+  | "paid"
+  | "failed"
+  | "refunded";
 
 const STATUS_STYLE_MAP: Record<
   KnownStatus,
@@ -36,6 +39,9 @@ const STATUS_STYLE_MAP: Record<
   confirmed: { variant: "success", label: "Confirmed" },
   cancelled: { variant: "destructive", label: "Cancelled" },
   completed: { variant: "default", label: "Completed" },
+  paid: { variant: "success", label: "Paid" },
+  failed: { variant: "destructive", label: "Failed" },
+  refunded: { variant: "secondary", label: "Refunded" },
 };
 
 export function StatusBadge({

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
 import type {
+  BookingStats,
   DestinationRecord,
   EnquiryRecord,
   EnquiryStats,
@@ -72,6 +73,7 @@ export function AdminDashboardOverview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<EnquiryStats | null>(null);
+  const [bookingStats, setBookingStats] = useState<BookingStats | null>(null);
   const [destinations, setDestinations] = useState<DestinationRecord[]>([]);
   const [packages, setPackages] = useState<TourPackageRecord[]>([]);
   const [recentEnquiries, setRecentEnquiries] = useState<EnquiryRecord[]>([]);
@@ -82,9 +84,12 @@ export function AdminDashboardOverview() {
 
     async function loadDashboard() {
       try {
-        const [statsRes, destRes, pkgRes, enqRes] = await Promise.all([
+        const [statsRes, bookingStatsRes, destRes, pkgRes, enqRes] = await Promise.all([
           apiRequest<{ status: "ok"; stats: EnquiryStats }>(
             "/admin/enquiries/stats"
+          ),
+          apiRequest<{ status: "ok"; stats: BookingStats }>(
+            "/admin/bookings/stats"
           ),
           apiRequest<{ status: "ok"; destinations: DestinationRecord[] }>(
             "/admin/destinations"
@@ -99,6 +104,7 @@ export function AdminDashboardOverview() {
 
         if (!active) return;
         setStats(statsRes.stats);
+        setBookingStats(bookingStatsRes.stats);
         setDestinations(destRes.destinations);
         setPackages(pkgRes.packages);
         setRecentEnquiries(enqRes.enquiries.slice(0, 5));
@@ -179,8 +185,8 @@ export function AdminDashboardOverview() {
         />
         <StatCard
           title="Confirmed Bookings"
-          value="—"
-          subtitle="Bookings API pending integration"
+          value={bookingStats?.confirmed ?? 0}
+          subtitle={`${bookingStats?.pending ?? 0} pending • ${bookingStats?.total ?? 0} total`}
           href="/admin/bookings"
           linkLabel="Open bookings"
           icon={CalendarCheck}

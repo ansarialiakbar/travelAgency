@@ -1,4 +1,9 @@
-import type { EnquiryStatus } from "@/types/api";
+import type {
+  BookingStatus,
+  EnquiryStatus,
+  PaymentMethod,
+  PaymentStatus,
+} from "@/types/api";
 
 export const ENQUIRY_STATUS_OPTIONS: Array<{
   value: EnquiryStatus;
@@ -24,6 +29,38 @@ export const ENQUIRY_STATUS_BADGE_VARIANT: Record<
   cancelled: "destructive",
   closed: "secondary",
 };
+
+export const BOOKING_STATUS_OPTIONS: Array<{
+  value: BookingStatus;
+  label: string;
+}> = [
+  { value: "pending", label: "Pending Confirmation" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+export const PAYMENT_METHOD_OPTIONS: Array<{
+  value: PaymentMethod;
+  label: string;
+}> = [
+  { value: "upi", label: "UPI" },
+  { value: "bank_transfer", label: "Bank Transfer (NEFT / IMPS / RTGS)" },
+  { value: "card", label: "Card (POS / Manual)" },
+  { value: "cash", label: "Cash" },
+  { value: "cheque", label: "Cheque" },
+  { value: "other", label: "Other" },
+];
+
+export const PAYMENT_STATUS_OPTIONS: Array<{
+  value: PaymentStatus;
+  label: string;
+}> = [
+  { value: "paid", label: "Paid" },
+  { value: "pending", label: "Pending Clearance" },
+  { value: "failed", label: "Failed" },
+  { value: "refunded", label: "Refunded" },
+];
 
 export function linesToArray(text: string): string[] {
   return text

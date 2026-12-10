@@ -250,3 +250,67 @@ export interface UploadedImage {
   format: string;
   bytes: number;
 }
+
+export type BookingStatus = "pending" | "confirmed" | "completed" | "cancelled";
+
+export type PaymentMethod =
+  | "upi"
+  | "bank_transfer"
+  | "card"
+  | "cash"
+  | "cheque"
+  | "other";
+
+export type PaymentStatus = "paid" | "pending" | "failed" | "refunded";
+
+export interface BookingPaymentRecord {
+  id: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  transactionReference: string | null;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export interface BookingRecord {
+  id: string;
+  bookingReference: string;
+  enquiryId: string | null;
+  enquiryReference: string | null;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  packageId: string;
+  packageName: string;
+  packageSlug: string;
+  travelStartDate: string;
+  travelEndDate: string;
+  travellers: number;
+  agreedTotalAmount: number;
+  amountPaid: number;
+  remainingAmount: number;
+  paymentCount: number;
+  currency: string;
+  status: BookingStatus;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingDetailRecord extends BookingRecord {
+  payments: BookingPaymentRecord[];
+}
+
+export interface BookingStats {
+  total: number;
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+  totalAgreedAmount: number;
+  totalCollectedAmount: number;
+}

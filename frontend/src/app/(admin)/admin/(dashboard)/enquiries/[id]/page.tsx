@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState, type FormEvent } from "reac
 import {
   ArrowLeft,
   Calendar,
+  CalendarCheck,
   ExternalLink,
   Loader2,
   Mail,
@@ -250,6 +251,12 @@ function AdminEnquiryDetailContent() {
               </Link>
             </Button>
           )}
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/admin/bookings?enquiryId=${enquiry.id}`}>
+              <CalendarCheck className="h-4 w-4" />
+              Convert to Booking
+            </Link>
+          </Button>
           <a
             href={whatsappHref}
             target="_blank"

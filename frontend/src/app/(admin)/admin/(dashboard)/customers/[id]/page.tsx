@@ -371,11 +371,16 @@ function AdminCustomerDetailContent() {
                         </p>
                       </div>
 
-                      <div className="text-right">
+                      <div className="flex flex-col items-end gap-1.5 text-right">
                         <p className="font-semibold text-navy">
                           {booking.currency}{" "}
                           {booking.agreedTotalAmount.toLocaleString("en-IN")}
                         </p>
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/admin/bookings/${booking.id}`}>
+                            Manage Booking
+                          </Link>
+                        </Button>
                       </div>
                     </div>
                   ))}
