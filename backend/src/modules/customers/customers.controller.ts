@@ -14,7 +14,7 @@ export async function listAdminCustomersHandler(
 ): Promise<void> {
   try {
     const query = req.query as unknown as ListCustomersQuery;
-    const { customers, meta } = await listAdminCustomers(query);
+    const { customers, meta } = await listAdminCustomers(query, req.currentUser);
     res.status(200).json({ status: "ok", customers, meta });
   } catch (err) {
     next(err);
@@ -27,7 +27,7 @@ export async function getAdminCustomerByIdHandler(
   next: NextFunction
 ): Promise<void> {
   try {
-    const detail = await getAdminCustomerById(req.params.id);
+    const detail = await getAdminCustomerById(req.params.id, req.currentUser);
     res.status(200).json({ status: "ok", ...detail });
   } catch (err) {
     next(err);
@@ -40,7 +40,7 @@ export async function getAdminCustomerHistoryHandler(
   next: NextFunction
 ): Promise<void> {
   try {
-    const history = await getCustomerHistory(req.params.id);
+    const history = await getCustomerHistory(req.params.id, req.currentUser);
     res.status(200).json({ status: "ok", ...history });
   } catch (err) {
     next(err);

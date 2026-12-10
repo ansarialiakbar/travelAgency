@@ -1,5 +1,6 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
+import { requireOwner } from "../../middleware/auth.middleware";
 import { validateRequest } from "../../middleware/validate.middleware";
 import { uuidParamSchema } from "../../utils/schemas";
 import {
@@ -42,7 +43,7 @@ publicEnquiriesRouter.post(
 
 export const adminEnquiriesRouter = Router();
 adminEnquiriesRouter.get("/stats", getAdminEnquiryStatsHandler);
-adminEnquiriesRouter.get("/assignees", listAssignableAdminsHandler);
+adminEnquiriesRouter.get("/assignees", requireOwner, listAssignableAdminsHandler);
 adminEnquiriesRouter.get(
   "/",
   validateRequest({ query: listAdminEnquiriesQuerySchema }),
@@ -63,6 +64,7 @@ adminEnquiriesRouter.patch(
 );
 adminEnquiriesRouter.delete(
   "/:id",
+  requireOwner,
   validateRequest({ params: uuidParamSchema }),
   deleteAdminEnquiryHandler
 );

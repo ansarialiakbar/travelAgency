@@ -35,6 +35,21 @@ const envSchema = z
     CLOUDINARY_API_KEY: optionalNonEmptyString,
     CLOUDINARY_API_SECRET: optionalNonEmptyString,
     CLOUDINARY_FOLDER: z.string().trim().min(1).default("exploreworld-travels"),
+    EMAIL_PROVIDER: z.enum(["console", "smtp"]).default("console"),
+    EMAIL_FROM: z
+      .string()
+      .trim()
+      .min(1)
+      .default("ExploreWorld Travels <no-reply@exploreworld.example>"),
+    AGENCY_NOTIFICATION_EMAIL: optionalNonEmptyString,
+    SMTP_HOST: optionalNonEmptyString,
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_SECURE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((val) => val === "true"),
+    SMTP_USER: optionalNonEmptyString,
+    SMTP_PASS: optionalNonEmptyString,
   })
   .superRefine((data, ctx) => {
     if (

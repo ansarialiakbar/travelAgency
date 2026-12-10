@@ -103,5 +103,9 @@ Authentication uses **PostgreSQL-backed HTTP-only cookies** (`ew_sid`) with CSRF
 - `GET /admin/customers`, `GET /admin/customers/:id`, `GET /admin/customers/:id/history`, `PATCH /admin/customers/:id` — Deduplicated Customer CRM listing, profile & internal notes updates, enquiry history, and booking history
 - `GET /admin/bookings`, `GET /admin/bookings/stats`, `POST /admin/bookings`, `GET /admin/bookings/:id`, `PATCH /admin/bookings/:id`, `PATCH /admin/bookings/:id/status` — Enquiry-to-booking conversion & booking lifecycle (`EWT-YYYY-NNNN` atomic reference generation, `pending | confirmed | completed | cancelled`)
 - `GET /admin/bookings/:id/payments`, `POST /admin/bookings/:id/payments` — Manual payment ledger (`paid | pending | failed | refunded`) with transactional balance enforcement
+- `GET /admin/bookings/:id/pdf` — Generates and streams booking confirmation PDF using real booking, customer, package, agency, and payment history data
+- `GET /admin/analytics` — Owner-only PostgreSQL dashboard analytics (`overview`, `monthlyTrends`, `popularDestinations`, `recentEnquiries`, `recentBookings`) supporting `?dateFrom=`, `?dateTo=`, `?months=`
+- `GET/POST/PATCH /admin/users` — Owner-only team & role management (`owner | staff`)
+- `GET /admin/notifications`, `PATCH /admin/notifications/:id/read`, `POST /admin/notifications/read-all` — In-app REST notifications scoped to Owner/Staff roles
 - `POST /admin/uploads` — Authenticated `multipart/form-data` upload (`image` file max 5 MB: JPEG, PNG, WebP, or AVIF; `folder` enum: `"destinations" | "packages" | "itineraries" | "testimonials" | "branding" | "general"`). Returns `{ url, publicId, width, height, format, bytes }`.
 - `DELETE /admin/uploads` — Authenticated Cloudinary asset deletion (`{ publicId }` scoped under `CLOUDINARY_FOLDER/`). Destinations and packages also perform best-effort automatic cleanup of replaced or permanently deleted `image_public_id` assets.

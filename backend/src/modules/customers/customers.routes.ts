@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireOwner } from "../../middleware/auth.middleware";
 import { validateRequest } from "../../middleware/validate.middleware";
 import { uuidParamSchema } from "../../utils/schemas";
 import {
@@ -34,6 +35,7 @@ adminCustomersRouter.get(
 
 adminCustomersRouter.patch(
   "/:id",
+  requireOwner,
   validateRequest({
     params: uuidParamSchema,
     body: updateCustomerBodySchema,

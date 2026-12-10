@@ -1,4 +1,5 @@
 import { db } from "../../config/db";
+import { isOwnerRole } from "../../middleware/auth.middleware";
 import { AppError } from "../../middleware/error.middleware";
 import type { EnquiryStatus } from "../enquiries/enquiries.schema";
 import type { ListCustomersQuery, UpdateCustomerBody } from "./customers.schema";
@@ -84,7 +85,8 @@ function mapCustomerRow(row: CustomerRow): CustomerDto {
 }
 
 export async function listAdminCustomers(
-  filters: Partial<ListCustomersQuery> = {}
+  filters: Partial<ListCustomersQuery> = {},
+  actor?: { id: string; role: string }
 ): Promise<{
   customers: CustomerDto[];
   meta: { page: number; limit: number; total: number; totalPages: number };
@@ -94,6 +96,13 @@ export async function listAdminCustomers(
   const offset = (page - 1) * limit;
 
   const baseQuery = db<CustomerRow>("customers");
+
+  if (actor && !isOwnerRole(actor.role)) {
+    baseQuery.whereRaw(
+      "EXISTS (SELECT 1 FROM enquiries e WHERE e.customer_id = customers.id AND e.assigned_admin_id = ?)",
+      [actor.id]
+    );
+  }
 
   if (filters.search) {
     const pattern = `%${filters.search}%`;
@@ -140,7 +149,10 @@ export async function listAdminCustomers(
   };
 }
 
-export async function getCustomerHistory(customerId: string): Promise<{
+export async function getCustomerHistory(
+  customerId: string,
+  actor?: { id: string; role: string }
+): Promise<{
   enquiries: CustomerEnquiryHistoryItem[];
   bookings: CustomerBookingHistoryItem[];
 }> {
@@ -149,11 +161,30 @@ export async function getCustomerHistory(customerId: string): Promise<{
     throw new AppError("Customer not found", 404);
   }
 
+  const owner = actor ? isOwnerRole(actor.role) : true;
+  if (!owner && actor) {
+    const hasAssignedEnquiry = await db("enquiries")
+      .where({ customer_id: customerId, assigned_admin_id: actor.id })
+      .first("id");
+    if (!hasAssignedEnquiry) {
+      throw new AppError(
+        "You can only view customers linked to your assigned enquiries.",
+        403
+      );
+    }
+  }
+
+  const enquiryQuery = db("enquiries")
+    .leftJoin("packages", "enquiries.package_id", "packages.id")
+    .leftJoin("users", "enquiries.assigned_admin_id", "users.id")
+    .where("enquiries.customer_id", customerId);
+
+  if (!owner && actor) {
+    enquiryQuery.andWhere("enquiries.assigned_admin_id", actor.id);
+  }
+
   const [enquiryRows, bookingRows] = await Promise.all([
-    db("enquiries")
-      .leftJoin("packages", "enquiries.package_id", "packages.id")
-      .leftJoin("users", "enquiries.assigned_admin_id", "users.id")
-      .where("enquiries.customer_id", customerId)
+    enquiryQuery
       .select(
         "enquiries.id",
         "enquiries.enquiry_reference",
@@ -167,25 +198,27 @@ export async function getCustomerHistory(customerId: string): Promise<{
         "enquiries.created_at"
       )
       .orderBy("enquiries.created_at", "desc"),
-    db("bookings")
-      .join("packages", "bookings.package_id", "packages.id")
-      .where("bookings.customer_id", customerId)
-      .select(
-        "bookings.id",
-        "bookings.booking_reference",
-        "bookings.enquiry_id",
-        "bookings.package_id",
-        db.raw("COALESCE(packages.title, packages.name) as package_name"),
-        "bookings.travel_start_date",
-        "bookings.travel_end_date",
-        "bookings.travellers",
-        "bookings.agreed_total_amount",
-        "bookings.currency",
-        "bookings.status",
-        "bookings.notes",
-        "bookings.created_at"
-      )
-      .orderBy("bookings.created_at", "desc"),
+    owner
+      ? db("bookings")
+          .join("packages", "bookings.package_id", "packages.id")
+          .where("bookings.customer_id", customerId)
+          .select(
+            "bookings.id",
+            "bookings.booking_reference",
+            "bookings.enquiry_id",
+            "bookings.package_id",
+            db.raw("COALESCE(packages.title, packages.name) as package_name"),
+            "bookings.travel_start_date",
+            "bookings.travel_end_date",
+            "bookings.travellers",
+            "bookings.agreed_total_amount",
+            "bookings.currency",
+            "bookings.status",
+            "bookings.notes",
+            "bookings.created_at"
+          )
+          .orderBy("bookings.created_at", "desc")
+      : Promise.resolve([]),
   ]);
 
   return {
@@ -219,11 +252,15 @@ export async function getCustomerHistory(customerId: string): Promise<{
   };
 }
 
-export async function getAdminCustomerById(id: string): Promise<{
+export async function getAdminCustomerById(
+  id: string,
+  actor?: { id: string; role: string }
+): Promise<{
   customer: CustomerDto;
   enquiries: CustomerEnquiryHistoryItem[];
   bookings: CustomerBookingHistoryItem[];
 }> {
+  const history = await getCustomerHistory(id, actor);
   const row = await db<CustomerRow>("customers")
     .where({ id })
     .select(
@@ -243,8 +280,6 @@ export async function getAdminCustomerById(id: string): Promise<{
   if (!row) {
     throw new AppError("Customer not found", 404);
   }
-
-  const history = await getCustomerHistory(id);
 
   return {
     customer: mapCustomerRow(row),

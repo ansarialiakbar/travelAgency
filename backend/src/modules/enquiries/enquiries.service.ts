@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { db, withTransaction } from "../../config/db";
+import { isOwnerRole } from "../../middleware/auth.middleware";
 import { AppError } from "../../middleware/error.middleware";
+import {
+  sendEnquiryAssignedEmailNotification,
+  sendNewEnquiryEmailNotification,
+} from "../../services/email/email.service";
+import { createNotificationSafely } from "../notifications/notifications.service";
 import type {
   CreateEnquiryBody,
   CreateEnquiryNoteBody,
@@ -159,7 +165,7 @@ export function mapEnquiryRow(row: EnquiryRow): EnquiryDto {
 export async function createEnquiry(
   input: CreateEnquiryBody
 ): Promise<PublicEnquiryReceiptDto> {
-  return withTransaction(async (trx) => {
+  const receipt = await withTransaction(async (trx) => {
     let packageName: string | null = null;
     let resolvedDestinationId: string | null = input.destinationId ?? null;
 
@@ -288,10 +294,31 @@ export async function createEnquiry(
       createdAt: created.created_at,
     };
   });
+
+  await createNotificationSafely({
+    recipientUserId: null,
+    type: "new_enquiry",
+    title: `New Enquiry ${receipt.enquiryReference}`,
+    message: `${receipt.fullName} requested ${receipt.destination} for ${receipt.travellers} travellers (${receipt.travelDate}).`,
+    link: `/admin/enquiries/${receipt.id}`,
+  });
+
+  void sendNewEnquiryEmailNotification({
+    enquiryReference: receipt.enquiryReference,
+    fullName: receipt.fullName,
+    mobileNumber: receipt.mobileNumber,
+    email: receipt.email,
+    destination: receipt.destination,
+    travelDate: receipt.travelDate,
+    travellers: receipt.travellers,
+  });
+
+  return receipt;
 }
 
 export async function listAdminEnquiries(
-  filters: Partial<ListAdminEnquiriesQuery> = {}
+  filters: Partial<ListAdminEnquiriesQuery> = {},
+  actor?: { id: string; role: string }
 ): Promise<{
   enquiries: EnquiryDto[];
   meta: { page: number; limit: number; total: number; totalPages: number };
@@ -304,6 +331,10 @@ export async function listAdminEnquiries(
     .leftJoin("packages", "enquiries.package_id", "packages.id")
     .leftJoin("users", "enquiries.assigned_admin_id", "users.id")
     .leftJoin("customers", "enquiries.customer_id", "customers.id");
+
+  if (actor && !isOwnerRole(actor.role)) {
+    baseQuery.where("enquiries.assigned_admin_id", actor.id);
+  }
 
   if (filters.status) {
     baseQuery.where("enquiries.status", filters.status);
@@ -366,11 +397,20 @@ export async function listAdminEnquiries(
   };
 }
 
-export async function getAdminEnquiryStats(): Promise<EnquiryStatsDto> {
-  const rows = await db("enquiries")
+export async function getAdminEnquiryStats(actor?: {
+  id: string;
+  role: string;
+}): Promise<EnquiryStatsDto> {
+  const query = db("enquiries")
     .select("status")
     .count<{ status: EnquiryStatus; count: string }[]>("id as count")
     .groupBy("status");
+
+  if (actor && !isOwnerRole(actor.role)) {
+    query.where("assigned_admin_id", actor.id);
+  }
+
+  const rows = await query;
 
   const stats: EnquiryStatsDto = {
     total: 0,
@@ -395,11 +435,17 @@ export async function getAdminEnquiryStats(): Promise<EnquiryStatsDto> {
 }
 
 export async function listEnquiryNotes(
-  enquiryId: string
+  enquiryId: string,
+  actor?: { id: string; role: string }
 ): Promise<EnquiryNoteDto[]> {
-  const exists = await db("enquiries").where({ id: enquiryId }).first("id");
+  const exists = await db("enquiries")
+    .where({ id: enquiryId })
+    .first("id", "assigned_admin_id");
   if (!exists) {
     throw new AppError("Enquiry not found", 404);
+  }
+  if (actor && !isOwnerRole(actor.role) && exists.assigned_admin_id !== actor.id) {
+    throw new AppError("You can only view notes for enquiries assigned to you.", 403);
   }
 
   const rows = await db("enquiry_notes")
@@ -429,16 +475,24 @@ export async function listEnquiryNotes(
 
 export async function addEnquiryNote(
   enquiryId: string,
-  adminId: string,
+  actor: { id: string; role: string },
   input: CreateEnquiryNoteBody
 ): Promise<EnquiryNoteDto> {
-  const exists = await db("enquiries").where({ id: enquiryId }).first("id");
+  const exists = await db("enquiries")
+    .where({ id: enquiryId })
+    .first("id", "assigned_admin_id");
   if (!exists) {
     throw new AppError("Enquiry not found", 404);
   }
+  if (!isOwnerRole(actor.role) && exists.assigned_admin_id !== actor.id) {
+    throw new AppError(
+      "You can only add follow-up notes to enquiries assigned to you.",
+      403
+    );
+  }
 
   const admin = await db("users")
-    .where({ id: adminId, is_active: true })
+    .where({ id: actor.id, is_active: true })
     .first("id", "name", "email");
   if (!admin) {
     throw new AppError("Admin account not found or inactive", 401);
@@ -447,7 +501,7 @@ export async function addEnquiryNote(
   const [created] = await db("enquiry_notes")
     .insert({
       enquiry_id: enquiryId,
-      admin_id: adminId,
+      admin_id: actor.id,
       note: input.note,
     })
     .returning(["id", "enquiry_id", "admin_id", "note", "created_at"]);
@@ -464,7 +518,8 @@ export async function addEnquiryNote(
 }
 
 export async function getAdminEnquiryById(
-  id: string
+  id: string,
+  actor?: { id: string; role: string }
 ): Promise<EnquiryDetailDto> {
   const row = await db<EnquiryRow>("enquiries")
     .leftJoin("packages", "enquiries.package_id", "packages.id")
@@ -486,7 +541,11 @@ export async function getAdminEnquiryById(
     throw new AppError("Enquiry not found", 404);
   }
 
-  const notes = await listEnquiryNotes(id);
+  if (actor && !isOwnerRole(actor.role) && row.assigned_admin_id !== actor.id) {
+    throw new AppError("You can only view enquiries assigned to you.", 403);
+  }
+
+  const notes = await listEnquiryNotes(id, actor);
   const base = mapEnquiryRow(row);
 
   return {
@@ -512,20 +571,45 @@ export async function getAdminEnquiryById(
 
 export async function updateAdminEnquiry(
   id: string,
-  input: UpdateEnquiryBody
+  input: UpdateEnquiryBody,
+  actor?: { id: string; role: string }
 ): Promise<EnquiryDetailDto> {
-  const existing = await db<EnquiryRow>("enquiries").where({ id }).first("id");
+  const existing = await db<EnquiryRow>("enquiries")
+    .where({ id })
+    .first(
+      "id",
+      "enquiry_reference",
+      "full_name",
+      "destination",
+      "assigned_admin_id"
+    );
   if (!existing) {
     throw new AppError("Enquiry not found", 404);
   }
 
+  const owner = actor ? isOwnerRole(actor.role) : true;
+  if (!owner && existing.assigned_admin_id !== actor?.id) {
+    throw new AppError("You can only update enquiries assigned to you.", 403);
+  }
+  if (!owner && input.assignedAdminId !== undefined) {
+    throw new AppError("Only agency owners can reassign enquiries.", 403);
+  }
+  if (!owner && input.status === "converted") {
+    throw new AppError(
+      "Only agency owners can mark enquiries as converted or create bookings.",
+      403
+    );
+  }
+
+  let assignedTarget: { id: string; name: string; email: string } | null = null;
   if (input.assignedAdminId) {
     const targetAdmin = await db("users")
       .where({ id: input.assignedAdminId, is_active: true })
-      .first("id");
+      .first("id", "name", "email");
     if (!targetAdmin) {
       throw new AppError("Selected admin user is invalid or inactive", 400);
     }
+    assignedTarget = targetAdmin;
   }
 
   const updates: Record<string, unknown> = {
@@ -538,7 +622,29 @@ export async function updateAdminEnquiry(
   if (input.adminNotes !== undefined) updates.admin_notes = input.adminNotes;
 
   await db<EnquiryRow>("enquiries").where({ id }).update(updates);
-  return getAdminEnquiryById(id);
+
+  if (
+    assignedTarget &&
+    assignedTarget.id !== existing.assigned_admin_id
+  ) {
+    await createNotificationSafely({
+      recipientUserId: assignedTarget.id,
+      type: "enquiry_assigned",
+      title: `Enquiry ${existing.enquiry_reference} Assigned`,
+      message: `Assigned to you: ${existing.full_name} (${existing.destination}).`,
+      link: `/admin/enquiries/${existing.id}`,
+    });
+
+    void sendEnquiryAssignedEmailNotification({
+      adminEmail: assignedTarget.email,
+      adminName: assignedTarget.name,
+      enquiryReference: existing.enquiry_reference,
+      customerName: existing.full_name,
+      destination: existing.destination,
+    });
+  }
+
+  return getAdminEnquiryById(id, actor);
 }
 
 export async function deleteAdminEnquiry(id: string): Promise<void> {

@@ -16,23 +16,26 @@ import {
   Package,
   Route,
   Settings,
+  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
+import { isOwnerRole } from "@/lib/admin-helpers";
 import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/types/api";
 import { Button } from "@/components/ui/button";
 
 export const ADMIN_NAV_ITEMS = [
-  { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/packages", label: "Packages", icon: Package },
-  { href: "/admin/destinations", label: "Destinations", icon: MapPin },
-  { href: "/admin/enquiries", label: "Enquiries", icon: Inbox },
-  { href: "/admin/customers", label: "Customers", icon: Users },
-  { href: "/admin/bookings", label: "Bookings", icon: CalendarCheck },
-  { href: "/admin/itineraries", label: "Itineraries", icon: Route },
-  { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareQuote },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
+  { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, ownerOnly: false },
+  { href: "/admin/packages", label: "Packages", icon: Package, ownerOnly: true },
+  { href: "/admin/destinations", label: "Destinations", icon: MapPin, ownerOnly: true },
+  { href: "/admin/enquiries", label: "Enquiries", icon: Inbox, ownerOnly: false },
+  { href: "/admin/customers", label: "Customers", icon: Users, ownerOnly: false },
+  { href: "/admin/bookings", label: "Bookings", icon: CalendarCheck, ownerOnly: true },
+  { href: "/admin/itineraries", label: "Itineraries", icon: Route, ownerOnly: true },
+  { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareQuote, ownerOnly: true },
+  { href: "/admin/team", label: "Team & Roles", icon: ShieldCheck, ownerOnly: true },
+  { href: "/admin/settings", label: "Settings", icon: Settings, ownerOnly: true },
 ] as const;
 
 interface AdminSidebarProps {
@@ -62,10 +65,14 @@ export function AdminSidebar({
   loggingOut,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const owner = isOwnerRole(user?.role);
+  const visibleItems = ADMIN_NAV_ITEMS.filter(
+    (item) => !item.ownerOnly || owner
+  );
 
   const renderNavLinks = (isCollapsed: boolean, onItemClick?: () => void) => (
     <nav className="flex-1 space-y-1 p-3" aria-label="Admin Navigation">
-      {ADMIN_NAV_ITEMS.map((item) => {
+      {visibleItems.map((item) => {
         const Icon = item.icon;
         const active = isNavItemActive(pathname, item.href);
 

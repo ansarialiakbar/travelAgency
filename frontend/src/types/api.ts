@@ -325,3 +325,80 @@ export interface BookingStats {
   totalAgreedAmount: number;
   totalCollectedAmount: number;
 }
+
+export interface MonthlyTrendPoint {
+  monthKey: string;
+  label: string;
+  enquiries: number;
+  bookings: number;
+  agreedAmount: number;
+}
+
+export interface DashboardAnalytics {
+  overview: {
+    totalPackages: number;
+    publishedPackages: number;
+    totalDestinations: number;
+    totalCustomers: number;
+    totalEnquiries: number;
+    newEnquiries: number;
+    convertedEnquiries: number;
+    confirmedBookings: number;
+    totalAgreedRevenue: number;
+  };
+  monthlyTrends: MonthlyTrendPoint[];
+  popularDestinations: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    country: string;
+    imageUrl: string;
+    startingPriceLabel: string;
+    isPublished: boolean;
+    packageCount: number;
+    enquiryCount: number;
+  }>;
+  recentEnquiries: Array<{
+    id: string;
+    enquiryReference: string;
+    fullName: string;
+    mobileNumber: string;
+    destination: string;
+    travelDate: string;
+    travellers: number;
+    status: string;
+    createdAt: string;
+  }>;
+  recentBookings: Array<{
+    id: string;
+    bookingReference: string;
+    customerName: string;
+    packageName: string;
+    travelStartDate: string;
+    agreedTotalAmount: number;
+    currency: string;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
+export interface NotificationRecord {
+  id: string;
+  recipientUserId: string | null;
+  type: "new_enquiry" | "enquiry_assigned" | "booking_created";
+  title: string;
+  message: string;
+  link: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface TeamUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: "owner" | "staff" | string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

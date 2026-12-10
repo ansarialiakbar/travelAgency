@@ -18,7 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
-import { ENQUIRY_STATUS_OPTIONS } from "@/lib/admin-helpers";
+import { ENQUIRY_STATUS_OPTIONS, isOwnerRole } from "@/lib/admin-helpers";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import type {
   AssignableAdminRecord,
@@ -60,21 +60,29 @@ function AdminEnquiryDetailContent() {
   const [noteDraft, setNoteDraft] = useState("");
   const [addingNote, setAddingNote] = useState(false);
 
+  const owner = isOwnerRole(adminUser?.role);
+  const statusOptions = owner
+    ? ENQUIRY_STATUS_OPTIONS
+    : ENQUIRY_STATUS_OPTIONS.filter((o) => o.value !== "converted");
+
   const fetchDetailData = useCallback(async () => {
     if (!enquiryId) return null;
+    const isOwner = isOwnerRole(adminUser?.role);
     const [detailRes, assigneesRes] = await Promise.all([
       apiRequest<{ status: "ok"; enquiry: EnquiryDetailRecord }>(
         `/admin/enquiries/${enquiryId}`
       ),
-      apiRequest<{ status: "ok"; admins: AssignableAdminRecord[] }>(
-        "/admin/enquiries/assignees"
-      ),
+      isOwner
+        ? apiRequest<{ status: "ok"; admins: AssignableAdminRecord[] }>(
+            "/admin/enquiries/assignees"
+          )
+        : Promise.resolve({ status: "ok" as const, admins: [] }),
     ]);
     return {
       enquiry: detailRes.enquiry,
       admins: assigneesRes.admins,
     };
-  }, [enquiryId]);
+  }, [enquiryId, adminUser?.role]);
 
   const applyDetailData = useCallback(
     (data: { enquiry: EnquiryDetailRecord; admins: AssignableAdminRecord[] }) => {
@@ -133,7 +141,7 @@ function AdminEnquiryDetailContent() {
         method: "PATCH",
         body: JSON.stringify({
           status,
-          assignedAdminId: assignedAdminId || null,
+          ...(owner ? { assignedAdminId: assignedAdminId || null } : {}),
           adminNotes: adminNotes.trim() || null,
         }),
       });
@@ -251,12 +259,14 @@ function AdminEnquiryDetailContent() {
               </Link>
             </Button>
           )}
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/admin/bookings?enquiryId=${enquiry.id}`}>
-              <CalendarCheck className="h-4 w-4" />
-              Convert to Booking
-            </Link>
-          </Button>
+          {owner && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/admin/bookings?enquiryId=${enquiry.id}`}>
+                <CalendarCheck className="h-4 w-4" />
+                Convert to Booking
+              </Link>
+            </Button>
+          )}
           <a
             href={whatsappHref}
             target="_blank"
@@ -432,7 +442,7 @@ function AdminEnquiryDetailContent() {
                     }
                     className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
                   >
-                    {ENQUIRY_STATUS_OPTIONS.map((opt) => (
+                    {statusOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -440,22 +450,24 @@ function AdminEnquiryDetailContent() {
                   </select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="detail-assignee">Assigned Admin</Label>
-                  <select
-                    id="detail-assignee"
-                    value={assignedAdminId}
-                    onChange={(e) => setAssignedAdminId(e.target.value)}
-                    className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <option value="">Unassigned</option>
-                    {assignees.map((admin) => (
-                      <option key={admin.id} value={admin.id}>
-                        {admin.name} ({admin.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {owner && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="detail-assignee">Assigned Admin</Label>
+                    <select
+                      id="detail-assignee"
+                      value={assignedAdminId}
+                      onChange={(e) => setAssignedAdminId(e.target.value)}
+                      className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <option value="">Unassigned</option>
+                      {assignees.map((admin) => (
+                        <option key={admin.id} value={admin.id}>
+                          {admin.name} ({admin.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="detail-summary-notes">

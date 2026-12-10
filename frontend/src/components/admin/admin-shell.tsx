@@ -11,8 +11,9 @@ import {
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { isAdminPanelRole } from "@/lib/admin-helpers";
 import { cn } from "@/lib/utils";
-import type { AuthUser, EnquiryStats } from "@/types/api";
+import type { AuthUser, NotificationRecord } from "@/types/api";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 
@@ -26,7 +27,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [newEnquiriesCount, setNewEnquiriesCount] = useState(0);
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -40,22 +42,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
           "/auth/me"
         );
         if (!active) return;
-        if (res.user.role !== "admin") {
+        if (!isAdminPanelRole(res.user.role)) {
           router.replace("/admin/login");
           return;
         }
         setUser(res.user);
 
-        apiRequest<{ status: "ok"; stats: EnquiryStats }>(
-          "/admin/enquiries/stats"
-        )
-          .then((statsRes) => {
+        apiRequest<{
+          status: "ok";
+          notifications: NotificationRecord[];
+          unreadCount: number;
+        }>("/admin/notifications?limit=15")
+          .then((notifRes) => {
             if (active) {
-              setNewEnquiriesCount(statsRes.stats.new);
+              setNotifications(notifRes.notifications);
+              setUnreadCount(notifRes.unreadCount);
             }
           })
           .catch(() => {
-            // Non-blocking notification count
+            // Non-blocking notification fetch
           });
       } catch {
         if (active) {
@@ -80,6 +85,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
       await apiRequest("/auth/logout", { method: "POST" });
     } finally {
       router.replace("/admin/login");
+    }
+  };
+
+  const handleMarkNotificationRead = async (id: string) => {
+    try {
+      await apiRequest(`/admin/notifications/${id}/read`, { method: "PATCH" });
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch {
+      // ignore non-blocking read error
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await apiRequest("/admin/notifications/read-all", { method: "POST" });
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+    } catch {
+      // ignore
     }
   };
 
@@ -119,7 +146,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <Suspense fallback={<header className="sticky top-0 z-30 h-16 border-b border-border bg-surface" />}>
             <AdminHeader
               user={user}
-              newEnquiriesCount={newEnquiriesCount}
+              notifications={notifications}
+              unreadCount={unreadCount}
+              onMarkNotificationRead={handleMarkNotificationRead}
+              onMarkAllRead={handleMarkAllRead}
               onOpenMobileMenu={() => setMobileNavOpen(true)}
             />
           </Suspense>

@@ -37,7 +37,7 @@ export async function listAdminEnquiriesHandler(
 ): Promise<void> {
   try {
     const query = req.query as unknown as ListAdminEnquiriesQuery;
-    const { enquiries, meta } = await listAdminEnquiries(query);
+    const { enquiries, meta } = await listAdminEnquiries(query, req.currentUser);
     res.status(200).json({ status: "ok", enquiries, meta });
   } catch (err) {
     next(err);
@@ -45,12 +45,12 @@ export async function listAdminEnquiriesHandler(
 }
 
 export async function getAdminEnquiryStatsHandler(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    const stats = await getAdminEnquiryStats();
+    const stats = await getAdminEnquiryStats(req.currentUser);
     res.status(200).json({ status: "ok", stats });
   } catch (err) {
     next(err);
@@ -76,7 +76,7 @@ export async function getAdminEnquiryByIdHandler(
   next: NextFunction
 ): Promise<void> {
   try {
-    const enquiry = await getAdminEnquiryById(req.params.id);
+    const enquiry = await getAdminEnquiryById(req.params.id, req.currentUser);
     res.status(200).json({ status: "ok", enquiry });
   } catch (err) {
     next(err);
@@ -91,7 +91,8 @@ export async function updateAdminEnquiryHandler(
   try {
     const enquiry = await updateAdminEnquiry(
       req.params.id,
-      req.body as UpdateEnquiryBody
+      req.body as UpdateEnquiryBody,
+      req.currentUser
     );
     res.status(200).json({ status: "ok", enquiry });
   } catch (err) {
@@ -121,7 +122,7 @@ export async function listEnquiryNotesHandler(
   next: NextFunction
 ): Promise<void> {
   try {
-    const notes = await listEnquiryNotes(req.params.id);
+    const notes = await listEnquiryNotes(req.params.id, req.currentUser);
     res.status(200).json({ status: "ok", notes });
   } catch (err) {
     next(err);
@@ -136,7 +137,7 @@ export async function addEnquiryNoteHandler(
   try {
     const note = await addEnquiryNote(
       req.params.id,
-      req.currentUser!.id,
+      req.currentUser!,
       req.body as CreateEnquiryNoteBody
     );
     res.status(201).json({ status: "ok", note });

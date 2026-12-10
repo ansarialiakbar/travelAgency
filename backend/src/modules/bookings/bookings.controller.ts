@@ -1,4 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
+import { generateBookingConfirmationPdf } from "../../services/pdf/booking-confirmation.pdf";
+import { getSiteSettings } from "../settings/settings.service";
 import type {
   CreateBookingBody,
   CreateBookingPaymentBody,
@@ -124,6 +126,30 @@ export async function addBookingPaymentHandler(
       req.body as CreateBookingPaymentBody
     );
     res.status(201).json({ status: "ok", ...result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function downloadBookingConfirmationPdfHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const [booking, settings] = await Promise.all([
+      getAdminBookingById(req.params.id),
+      getSiteSettings(),
+    ]);
+    const pdfBuffer = await generateBookingConfirmationPdf(booking, settings);
+    const safeFilename = `${booking.bookingReference.replace(/[^A-Za-z0-9-_]/g, "")}.pdf`;
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="Booking-${safeFilename}"`
+    );
+    res.status(200).send(pdfBuffer);
   } catch (err) {
     next(err);
   }

@@ -62,6 +62,14 @@ export const PAYMENT_STATUS_OPTIONS: Array<{
   { value: "refunded", label: "Refunded" },
 ];
 
+export function isOwnerRole(role?: string | null): boolean {
+  return role === "owner" || role === "admin";
+}
+
+export function isAdminPanelRole(role?: string | null): boolean {
+  return role === "owner" || role === "admin" || role === "staff";
+}
+
 export function linesToArray(text: string): string[] {
   return text
     .split("\n")

@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState, type FormEvent } from "reac
 import {
   ArrowLeft,
   Calendar,
+  Download,
   ExternalLink,
   IndianRupee,
   Loader2,
@@ -328,6 +329,15 @@ function AdminBookingDetailContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={`/api/v1/admin/bookings/${booking.id}/pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white px-3 text-xs font-semibold text-navy shadow-xs transition-colors hover:border-teal hover:text-teal-dark"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download Confirmation PDF
+          </a>
           <Button asChild variant="outline" size="sm">
             <Link href={`/admin/customers/${booking.customerId}`}>
               <User className="h-4 w-4" />

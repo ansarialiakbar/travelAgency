@@ -11,7 +11,7 @@ const createAdminSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters long")
     .max(128),
-  role: z.enum(["admin", "staff"]).default("admin"),
+  role: z.enum(["owner", "admin", "staff"]).default("owner"),
 });
 
 function parseArgs(argv: string[]): Record<string, string> {
@@ -62,7 +62,7 @@ async function promptMissingValues(
       initial.password ??
       process.env.ADMIN_PASSWORD ??
       (await rl.question("Admin password (min 8 chars): "));
-    const role = initial.role ?? process.env.ADMIN_ROLE ?? "admin";
+    const role = initial.role ?? process.env.ADMIN_ROLE ?? "owner";
     return { name, email, password, role };
   } finally {
     rl.close();
@@ -74,7 +74,7 @@ async function run(): Promise<void> {
   const name = rawArgs.name ?? process.env.ADMIN_NAME;
   const email = rawArgs.email ?? process.env.ADMIN_EMAIL;
   const password = rawArgs.password ?? process.env.ADMIN_PASSWORD;
-  const role = rawArgs.role ?? process.env.ADMIN_ROLE ?? "admin";
+  const role = rawArgs.role ?? process.env.ADMIN_ROLE ?? "owner";
 
   const rawInput =
     name && email && password

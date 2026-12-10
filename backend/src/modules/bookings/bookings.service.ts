@@ -1,6 +1,8 @@
 import type { Knex } from "knex";
 import { db, withTransaction } from "../../config/db";
 import { AppError } from "../../middleware/error.middleware";
+import { sendBookingConfirmationEmail } from "../../services/email/email.service";
+import { createNotificationSafely } from "../notifications/notifications.service";
 import type {
   BookingStatus,
   CreateBookingBody,
@@ -398,7 +400,7 @@ export async function getAdminBookingById(
 export async function createBooking(
   input: CreateBookingBody
 ): Promise<BookingDetailDto> {
-  return withTransaction(async (trx) => {
+  const booking = await withTransaction(async (trx) => {
     const customer = await trx("customers")
       .where({ id: input.customerId })
       .first("id");
@@ -460,13 +462,27 @@ export async function createBooking(
 
     return getAdminBookingById(created.id, trx);
   });
+
+  await createNotificationSafely({
+    recipientUserId: null,
+    type: "booking_created",
+    title: `Booking ${booking.bookingReference} Created`,
+    message: `${booking.customerName} — ${booking.packageName} (${booking.currency} ${booking.agreedTotalAmount.toLocaleString("en-IN")})`,
+    link: `/admin/bookings/${booking.id}`,
+  });
+
+  if (booking.status === "confirmed") {
+    void sendBookingConfirmationEmail(booking);
+  }
+
+  return booking;
 }
 
 export async function updateAdminBooking(
   id: string,
   input: UpdateBookingBody
 ): Promise<BookingDetailDto> {
-  return withTransaction(async (trx) => {
+  const { previousStatus, updated } = await withTransaction(async (trx) => {
     const existing = await trx<BookingRow>("bookings")
       .where({ id })
       .forUpdate()
@@ -516,8 +532,18 @@ export async function updateAdminBooking(
     if (input.notes !== undefined) updates.notes = input.notes;
 
     await trx("bookings").where({ id }).update(updates);
-    return getAdminBookingById(id, trx);
+    const nextBooking = await getAdminBookingById(id, trx);
+    return {
+      previousStatus: existing.status,
+      updated: nextBooking,
+    };
   });
+
+  if (updated.status === "confirmed" && previousStatus !== "confirmed") {
+    void sendBookingConfirmationEmail(updated);
+  }
+
+  return updated;
 }
 
 export async function updateAdminBookingStatus(

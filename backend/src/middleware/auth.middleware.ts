@@ -1,6 +1,17 @@
 import type { NextFunction, Request, Response } from "express";
 import { getActiveUserById } from "../modules/auth/auth.service";
 
+export const OWNER_ROLES = ["owner", "admin"] as const;
+export const ADMIN_PANEL_ROLES = ["owner", "admin", "staff"] as const;
+
+export function isOwnerRole(role?: string | null): boolean {
+  return role === "owner" || role === "admin";
+}
+
+export function isStaffRole(role?: string | null): boolean {
+  return role === "staff";
+}
+
 export async function requireAuth(
   req: Request,
   res: Response,
@@ -59,4 +70,6 @@ export function requireRole(...allowedRoles: string[]) {
   };
 }
 
-export const requireAdmin = requireRole("admin");
+export const requireOwner = requireRole(...OWNER_ROLES);
+export const requireAdmin = requireOwner;
+export const requireAdminPanel = requireRole(...ADMIN_PANEL_ROLES);

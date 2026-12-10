@@ -4,6 +4,7 @@ import { uuidParamSchema } from "../../utils/schemas";
 import {
   addBookingPaymentHandler,
   createBookingHandler,
+  downloadBookingConfirmationPdfHandler,
   getAdminBookingByIdHandler,
   getAdminBookingStatsHandler,
   listAdminBookingsHandler,
@@ -72,4 +73,10 @@ adminBookingsRouter.post(
     body: createBookingPaymentBodySchema,
   }),
   addBookingPaymentHandler
+);
+
+adminBookingsRouter.get(
+  "/:id/pdf",
+  validateRequest({ params: uuidParamSchema }),
+  downloadBookingConfirmationPdfHandler
 );

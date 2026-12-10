@@ -16,10 +16,10 @@ export async function seed(knex: Knex): Promise<void> {
   });
 
   await knex("users").insert({
-    name: "ExploreWorld Admin",
+    name: "ExploreWorld Owner",
     email: env.SEED_ADMIN_EMAIL,
     password_hash: passwordHash,
-    role: "admin",
+    role: "owner",
     is_active: true,
   });
 }

@@ -15,6 +15,7 @@ import {
   Save,
 } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
+import { isOwnerRole } from "@/lib/admin-helpers";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import type {
   CustomerBookingHistoryItem,
@@ -41,6 +42,7 @@ function AdminCustomerDetailContent() {
   const params = useParams<{ id: string }>();
   const customerId = params?.id;
   const adminUser = useAdminUser();
+  const isOwner = isOwnerRole(adminUser?.role);
 
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
   const [enquiries, setEnquiries] = useState<CustomerEnquiryHistoryItem[]>([]);
@@ -223,6 +225,7 @@ function AdminCustomerDetailContent() {
                     id="cust-name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
+                    disabled={!isOwner}
                     required
                   />
                 </div>
@@ -233,6 +236,7 @@ function AdminCustomerDetailContent() {
                     id="cust-phone"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
+                    disabled={!isOwner}
                     required
                   />
                 </div>
@@ -244,6 +248,7 @@ function AdminCustomerDetailContent() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    disabled={!isOwner}
                     placeholder="Optional traveller email"
                   />
                 </div>
@@ -255,23 +260,26 @@ function AdminCustomerDetailContent() {
                     rows={4}
                     value={internalNotes}
                     onChange={(e) => setInternalNotes(e.target.value)}
+                    disabled={!isOwner}
                     placeholder="Preferred hotels, dietary notes, family travel habits..."
                   />
                 </div>
 
-                <Button type="submit" className="w-full" disabled={saving}>
-                  {saving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Saving Profile...
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4" />
-                      Save Customer Profile
-                    </>
-                  )}
-                </Button>
+                {isOwner && (
+                  <Button type="submit" className="w-full" disabled={saving}>
+                    {saving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Saving Profile...
+                      </>
+                    ) : (
+                      <>
+                        <Save className="h-4 w-4" />
+                        Save Customer Profile
+                      </>
+                    )}
+                  </Button>
+                )}
               </form>
             </CardContent>
           </Card>

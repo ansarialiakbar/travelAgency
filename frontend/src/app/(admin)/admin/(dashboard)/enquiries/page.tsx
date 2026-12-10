@@ -14,7 +14,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api";
-import { ENQUIRY_STATUS_OPTIONS } from "@/lib/admin-helpers";
+import { ENQUIRY_STATUS_OPTIONS, isOwnerRole } from "@/lib/admin-helpers";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import type {
   AssignableAdminRecord,
@@ -54,6 +54,10 @@ const PAGE_LIMIT = 15;
 
 export default function AdminEnquiriesPage() {
   const adminUser = useAdminUser();
+  const isOwner = isOwnerRole(adminUser?.role);
+  const statusOptions = isOwner
+    ? ENQUIRY_STATUS_OPTIONS
+    : ENQUIRY_STATUS_OPTIONS.filter((o) => o.value !== "converted");
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({
     page: 1,
@@ -98,6 +102,7 @@ export default function AdminEnquiriesPage() {
     if (dateFrom) params.set("dateFrom", dateFrom);
     if (dateTo) params.set("dateTo", dateTo);
 
+    const owner = isOwnerRole(adminUser?.role);
     const [listRes, statsRes, assigneesRes] = await Promise.all([
       apiRequest<{
         status: "ok";
@@ -107,9 +112,11 @@ export default function AdminEnquiriesPage() {
       apiRequest<{ status: "ok"; stats: EnquiryStats }>(
         "/admin/enquiries/stats"
       ),
-      apiRequest<{ status: "ok"; admins: AssignableAdminRecord[] }>(
-        "/admin/enquiries/assignees"
-      ),
+      owner
+        ? apiRequest<{ status: "ok"; admins: AssignableAdminRecord[] }>(
+            "/admin/enquiries/assignees"
+          )
+        : Promise.resolve({ status: "ok" as const, admins: [] }),
     ]);
 
     return {
@@ -123,7 +130,7 @@ export default function AdminEnquiriesPage() {
       stats: statsRes.stats,
       admins: assigneesRes.admins,
     };
-  }, [page, statusFilter, searchQuery, dateFrom, dateTo]);
+    }, [page, statusFilter, searchQuery, dateFrom, dateTo, adminUser?.role]);
 
   const loadEnquiries = useCallback(async () => {
     setLoading(true);
@@ -207,7 +214,7 @@ export default function AdminEnquiriesPage() {
         method: "PATCH",
         body: JSON.stringify({
           status: editStatus,
-          assignedAdminId: editAssignee || null,
+          ...(isOwner ? { assignedAdminId: editAssignee || null } : {}),
           adminNotes: editNotes.trim() || null,
         }),
       });
@@ -490,14 +497,16 @@ export default function AdminEnquiriesPage() {
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                           </a>
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => setDeleteTarget(enquiry)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {isOwner && (
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => setDeleteTarget(enquiry)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -597,7 +606,7 @@ export default function AdminEnquiriesPage() {
                       }
                       className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      {ENQUIRY_STATUS_OPTIONS.map((opt) => (
+                      {statusOptions.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
@@ -605,22 +614,24 @@ export default function AdminEnquiriesPage() {
                     </select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="enq-assignee">Assign Admin</Label>
-                    <select
-                      id="enq-assignee"
-                      value={editAssignee}
-                      onChange={(e) => setEditAssignee(e.target.value)}
-                      className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <option value="">Unassigned</option>
-                      {assignees.map((admin) => (
-                        <option key={admin.id} value={admin.id}>
-                          {admin.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {isOwner && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="enq-assignee">Assign Admin</Label>
+                      <select
+                        id="enq-assignee"
+                        value={editAssignee}
+                        onChange={(e) => setEditAssignee(e.target.value)}
+                        className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <option value="">Unassigned</option>
+                        {assignees.map((admin) => (
+                          <option key={admin.id} value={admin.id}>
+                            {admin.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

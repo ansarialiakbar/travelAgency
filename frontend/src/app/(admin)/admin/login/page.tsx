@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Compass, Loader2, Lock } from "lucide-react";
 import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api";
+import { isAdminPanelRole } from "@/lib/admin-helpers";
 import type { AuthUser } from "@/types/api";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export default function AdminLoginPage() {
     let active = true;
     apiRequest<{ status: "ok"; user: AuthUser }>("/auth/me")
       .then((res) => {
-        if (active && res.user.role === "admin") {
+        if (active && isAdminPanelRole(res.user.role)) {
           router.replace("/admin/dashboard");
         }
       })
