@@ -5,6 +5,7 @@ import {
 } from "../../config/cloudinary";
 import { env } from "../../config/env";
 import { AppError } from "../../middleware/error.middleware";
+import type { UploadFolder } from "./uploads.schema";
 
 export interface UploadedImageResult {
   url: string;
@@ -37,7 +38,7 @@ function toCloudinaryAppError(err: unknown, fallbackMessage: string): AppError {
 
 export async function uploadImageToCloudinary(
   file: Express.Multer.File,
-  subfolder: "destinations" | "packages" | "general"
+  subfolder: UploadFolder
 ): Promise<UploadedImageResult> {
   if (!isCloudinaryConfigured()) {
     throw new AppError(
@@ -108,5 +109,31 @@ export async function deleteImageFromCloudinary(
     };
   } catch (err) {
     throw toCloudinaryAppError(err, "Cloudinary delete failed unexpectedly");
+  }
+}
+
+/**
+ * Best-effort cleanup of a previously stored Cloudinary image when a record
+ * replaces its image or is permanently deleted. Never throws into caller DB flows.
+ */
+export async function safeCleanupCloudinaryImage(
+  publicId: string | null | undefined
+): Promise<void> {
+  if (!publicId || !isCloudinaryConfigured()) {
+    return;
+  }
+
+  const allowedPrefix = `${env.CLOUDINARY_FOLDER}/`;
+  if (!publicId.startsWith(allowedPrefix)) {
+    return;
+  }
+
+  try {
+    await deleteImageFromCloudinary(publicId);
+  } catch (err) {
+    console.warn(
+      `[Cloudinary] Non-fatal cleanup warning for ${publicId}:`,
+      err instanceof Error ? err.message : err
+    );
   }
 }

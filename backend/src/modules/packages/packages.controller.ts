@@ -5,6 +5,7 @@ import type {
   ListAdminPackagesQuery,
   ListPublicPackagesQuery,
   UpdatePackageBody,
+  UpdatePackageStatusBody,
 } from "./packages.schema";
 import {
   createPackage,
@@ -14,6 +15,7 @@ import {
   listAdminPackages,
   listPublicPackages,
   updatePackage,
+  updatePackageStatus,
 } from "./packages.service";
 
 export async function listPublicPackagesHandler(
@@ -57,8 +59,8 @@ export async function listAdminPackagesHandler(
 ): Promise<void> {
   try {
     const query = req.query as unknown as ListAdminPackagesQuery;
-    const packages = await listAdminPackages(query);
-    res.status(200).json({ status: "ok", packages });
+    const { packages, meta } = await listAdminPackages(query);
+    res.status(200).json({ status: "ok", success: true, packages, meta });
   } catch (err) {
     next(err);
   }
@@ -71,7 +73,7 @@ export async function getAdminPackageByIdHandler(
 ): Promise<void> {
   try {
     const tourPackage = await getAdminPackageById(req.params.id);
-    res.status(200).json({ status: "ok", package: tourPackage });
+    res.status(200).json({ status: "ok", success: true, package: tourPackage });
   } catch (err) {
     next(err);
   }
@@ -84,7 +86,7 @@ export async function createPackageHandler(
 ): Promise<void> {
   try {
     const tourPackage = await createPackage(req.body as CreatePackageBody);
-    res.status(201).json({ status: "ok", package: tourPackage });
+    res.status(201).json({ status: "ok", success: true, package: tourPackage });
   } catch (err) {
     next(err);
   }
@@ -100,7 +102,23 @@ export async function updatePackageHandler(
       req.params.id,
       req.body as UpdatePackageBody
     );
-    res.status(200).json({ status: "ok", package: tourPackage });
+    res.status(200).json({ status: "ok", success: true, package: tourPackage });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updatePackageStatusHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const tourPackage = await updatePackageStatus(
+      req.params.id,
+      req.body as UpdatePackageStatusBody
+    );
+    res.status(200).json({ status: "ok", success: true, package: tourPackage });
   } catch (err) {
     next(err);
   }
@@ -112,10 +130,15 @@ export async function deletePackageHandler(
   next: NextFunction
 ): Promise<void> {
   try {
-    await deletePackage(req.params.id);
+    const result = await deletePackage(req.params.id);
     res.status(200).json({
       status: "ok",
-      message: "Tour package deleted successfully",
+      success: true,
+      archived: result.archived,
+      ...(result.package ? { package: result.package } : {}),
+      message: result.archived
+        ? "Package is referenced by existing bookings and has been archived (unpublished) instead of permanently deleted."
+        : "Tour package deleted successfully",
     });
   } catch (err) {
     next(err);

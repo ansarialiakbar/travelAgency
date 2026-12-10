@@ -1,12 +1,14 @@
 import { db, withTransaction } from "../../config/db";
 import { AppError } from "../../middleware/error.middleware";
 import { formatInrAmount, toSlug } from "../../utils/slug";
+import { safeCleanupCloudinaryImage } from "../uploads/uploads.service";
 import type {
   CreatePackageBody,
   ItineraryItem,
   ListAdminPackagesQuery,
   ListPublicPackagesQuery,
   UpdatePackageBody,
+  UpdatePackageStatusBody,
 } from "./packages.schema";
 
 export interface PackageRow {
@@ -95,12 +97,31 @@ function asItineraryArray(value: unknown): ItineraryItem[] {
   return Array.isArray(value) ? (value as ItineraryItem[]) : [];
 }
 
+function formatPriceByCurrency(amount: number, currency: string): string {
+  const code = currency.toUpperCase();
+  if (code === "INR") {
+    return formatInrAmount(Math.round(amount));
+  }
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${code} ${amount.toLocaleString("en-US")}`;
+  }
+}
+
 export function mapPackageRow(
   row: PackageRow,
   itineraryOverride?: ItineraryItem[]
 ): PackageDto {
   const destination: PackageDestinationSummary | null =
-    row.dest_ref_id && row.dest_ref_slug && row.dest_ref_name && row.dest_ref_country
+    row.dest_ref_id &&
+    row.dest_ref_slug &&
+    row.dest_ref_name &&
+    row.dest_ref_country
       ? {
           id: row.dest_ref_id,
           slug: row.dest_ref_slug,
@@ -291,29 +312,85 @@ export async function getPublicPackageBySlug(slug: string): Promise<PackageDto> 
   return mapPackageRow(row, normalizedItinerary);
 }
 
-export async function listAdminPackages(
-  filters?: ListAdminPackagesQuery
-): Promise<PackageDto[]> {
-  const query = db<PackageRow>("packages")
-    .leftJoin("destinations", "packages.destination_id", "destinations.id")
-    .select(
-      "packages.*",
-      "destinations.id as dest_ref_id",
-      "destinations.slug as dest_ref_slug",
-      "destinations.name as dest_ref_name",
-      "destinations.country as dest_ref_country"
-    )
-    .orderBy([
-      { column: "packages.display_order", order: "asc" },
-      { column: "packages.created_at", order: "desc" },
-    ]);
+const ADMIN_SORT_COLUMNS: Record<ListAdminPackagesQuery["sortBy"], string> = {
+  displayOrder: "packages.display_order",
+  createdAt: "packages.created_at",
+  price: "packages.price_per_person",
+  title: "packages.name",
+};
 
-  if (filters?.destinationId) {
-    query.where("packages.destination_id", filters.destinationId);
+export async function listAdminPackages(
+  filters: ListAdminPackagesQuery
+): Promise<{
+  packages: PackageDto[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}> {
+  const baseQuery = db<PackageRow>("packages").leftJoin(
+    "destinations",
+    "packages.destination_id",
+    "destinations.id"
+  );
+
+  if (filters.destinationId) {
+    baseQuery.where("packages.destination_id", filters.destinationId);
   }
 
+  if (filters.status === "published") {
+    baseQuery
+      .where("packages.is_active", true)
+      .andWhere("packages.is_published", true);
+  } else if (filters.status === "unpublished") {
+    baseQuery.andWhere((qb) => {
+      qb.where("packages.is_active", false).orWhere(
+        "packages.is_published",
+        false
+      );
+    });
+  }
+
+  if (filters.search) {
+    const pattern = `%${filters.search}%`;
+    baseQuery.andWhere((qb) => {
+      qb.whereILike("packages.name", pattern)
+        .orWhereILike("packages.title", pattern)
+        .orWhereILike("packages.destination_name", pattern)
+        .orWhereILike("packages.slug", pattern);
+    });
+  }
+
+  const countRow = await baseQuery
+    .clone()
+    .count<{ count: string }>("packages.id as count")
+    .first();
+  const total = Number(countRow?.count ?? 0);
+  const page = filters.page;
+  const limit = filters.limit;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const offset = (page - 1) * limit;
+
+  const sortCol = ADMIN_SORT_COLUMNS[filters.sortBy] ?? "packages.display_order";
+
   const [rows, itineraryRows] = await Promise.all([
-    query,
+    baseQuery
+      .clone()
+      .select(
+        "packages.*",
+        "destinations.id as dest_ref_id",
+        "destinations.slug as dest_ref_slug",
+        "destinations.name as dest_ref_name",
+        "destinations.country as dest_ref_country"
+      )
+      .orderBy([
+        { column: sortCol, order: filters.sortOrder },
+        { column: "packages.created_at", order: "desc" },
+      ])
+      .limit(limit)
+      .offset(offset),
     db("package_itineraries")
       .orderBy("day_number", "asc")
       .select("package_id", "day_number", "title", "description", "image_url"),
@@ -331,13 +408,21 @@ export async function listAdminPackages(
     itinerariesByPkg.set(item.package_id, list);
   }
 
-  return rows.map((row) => {
-    const normalized = itinerariesByPkg.get(row.id);
-    return mapPackageRow(
-      row,
-      normalized && normalized.length > 0 ? normalized : undefined
-    );
-  });
+  return {
+    packages: rows.map((row) => {
+      const normalized = itinerariesByPkg.get(row.id);
+      return mapPackageRow(
+        row,
+        normalized && normalized.length > 0 ? normalized : undefined
+      );
+    }),
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages,
+    },
+  };
 }
 
 export async function getAdminPackageById(id: string): Promise<PackageDto> {
@@ -378,37 +463,57 @@ export async function getAdminPackageById(id: string): Promise<PackageDto> {
 export async function createPackage(
   input: CreatePackageBody
 ): Promise<PackageDto> {
-  const slug = input.slug ? input.slug : toSlug(input.name);
+  const canonicalTitle = (input.title ?? input.name ?? "").trim();
+  const slug = input.slug ? input.slug : toSlug(canonicalTitle);
   if (!slug) {
-    throw new AppError("Could not derive a valid slug from package name", 400);
+    throw new AppError("Could not derive a valid slug from package title", 400);
   }
 
   const destinationName = await resolveDestinationName(
     input.destinationId,
     input.destinationName
   );
+
+  const numericPrice = Number(input.pricePerPerson ?? input.startingPrice ?? 0);
+  const intStartingPrice = Math.round(
+    input.startingPrice ?? input.pricePerPerson ?? 0
+  );
   const priceDisplay =
-    input.priceDisplay ?? formatInrAmount(input.startingPrice);
+    input.priceDisplay ?? formatPriceByCurrency(numericPrice, input.currency);
+
+  const durationDays = input.durationDays ?? 1;
+  const durationNights = input.durationNights ?? Math.max(0, durationDays - 1);
+  const durationLabel =
+    input.duration ??
+    `${durationDays} ${durationDays === 1 ? "Day" : "Days"} / ${durationNights} ${
+      durationNights === 1 ? "Night" : "Nights"
+    }`;
+
+  const shortDesc =
+    input.shortDescription ?? input.description ?? input.fullDescription ?? "";
+  const fullDesc =
+    input.fullDescription ?? input.description ?? input.shortDescription ?? "";
   const isPublished = input.isPublished ?? input.isActive;
+  const isActive = input.isPublished !== undefined ? input.isPublished : input.isActive;
 
   return withTransaction(async (trx) => {
     const [created] = await trx<PackageRow>("packages")
       .insert({
         destination_id: input.destinationId ?? null,
         slug,
-        name: input.name,
-        title: input.title ?? input.name,
+        name: canonicalTitle,
+        title: canonicalTitle,
         destination_name: destinationName,
-        duration: input.duration,
-        duration_days: input.durationDays ?? 1,
-        duration_nights: input.durationNights ?? 0,
-        starting_price: input.startingPrice,
-        price_per_person: input.pricePerPerson ?? input.startingPrice,
-        currency: input.currency,
+        duration: durationLabel,
+        duration_days: durationDays,
+        duration_nights: durationNights,
+        starting_price: intStartingPrice,
+        price_per_person: numericPrice,
+        currency: input.currency.toUpperCase(),
         price_display: priceDisplay,
-        description: input.description,
-        short_description: input.shortDescription ?? input.description,
-        full_description: input.fullDescription ?? input.description,
+        description: shortDesc,
+        short_description: shortDesc,
+        full_description: fullDesc,
         highlights: JSON.stringify(input.highlights),
         itinerary: JSON.stringify(input.itinerary),
         gallery: JSON.stringify(input.gallery),
@@ -418,7 +523,7 @@ export async function createPackage(
         image_public_id: input.imagePublicId ?? null,
         image_alt: input.imageAlt,
         is_featured: input.isFeatured,
-        is_active: input.isActive,
+        is_active: isActive,
         is_published: isPublished,
         display_order: input.displayOrder,
       })
@@ -455,54 +560,75 @@ export async function updatePackage(
 
   if (input.destinationId !== undefined) {
     updates.destination_id = input.destinationId;
-    if (input.destinationId !== null && input.destinationName === undefined) {
+    if (input.destinationId !== null) {
       updates.destination_name = await resolveDestinationName(
         input.destinationId,
-        existing.destination_name
-      );
-    } else if (
-      input.destinationId !== null &&
-      input.destinationName !== undefined
-    ) {
-      updates.destination_name = await resolveDestinationName(
-        input.destinationId,
-        input.destinationName
+        input.destinationName ?? existing.destination_name
       );
     }
   }
-  if (input.destinationName !== undefined && input.destinationId === undefined) {
-    updates.destination_name = input.destinationName;
-  } else if (
-    input.destinationId === null &&
-    input.destinationName !== undefined
+  if (
+    input.destinationName !== undefined &&
+    (input.destinationId === undefined || input.destinationId === null)
   ) {
     updates.destination_name = input.destinationName;
   }
 
-  if (input.name !== undefined) {
-    updates.name = input.name;
-    if (input.title === undefined) updates.title = input.name;
+  if (input.title !== undefined || input.name !== undefined) {
+    const nextTitle = (input.title ?? input.name)!.trim();
+    updates.name = nextTitle;
+    updates.title = nextTitle;
   }
-  if (input.title !== undefined) updates.title = input.title;
   if (input.slug !== undefined) updates.slug = input.slug;
-  if (input.duration !== undefined) updates.duration = input.duration;
-  if (input.durationDays !== undefined)
-    updates.duration_days = input.durationDays;
+
+  const nextDays = input.durationDays ?? existing.duration_days;
+  const nextNights = input.durationNights ?? existing.duration_nights;
+  if (input.durationDays !== undefined) updates.duration_days = input.durationDays;
   if (input.durationNights !== undefined)
     updates.duration_nights = input.durationNights;
-  if (input.startingPrice !== undefined) {
-    updates.starting_price = input.startingPrice;
-    if (input.pricePerPerson === undefined) {
-      updates.price_per_person = input.startingPrice;
-    }
+  if (input.duration !== undefined) {
+    updates.duration = input.duration;
+  } else if (
+    input.durationDays !== undefined ||
+    input.durationNights !== undefined
+  ) {
+    updates.duration = `${nextDays} ${nextDays === 1 ? "Day" : "Days"} / ${nextNights} ${
+      nextNights === 1 ? "Night" : "Nights"
+    }`;
   }
-  if (input.pricePerPerson !== undefined)
-    updates.price_per_person = input.pricePerPerson;
-  if (input.currency !== undefined) updates.currency = input.currency;
-  if (input.priceDisplay !== undefined) {
-    updates.price_display = input.priceDisplay;
-  } else if (input.startingPrice !== undefined) {
-    updates.price_display = formatInrAmount(input.startingPrice);
+
+  const nextCurrency = (input.currency ?? existing.currency ?? "INR").toUpperCase();
+  if (input.currency !== undefined) updates.currency = nextCurrency;
+
+  if (
+    input.pricePerPerson !== undefined ||
+    input.startingPrice !== undefined
+  ) {
+    const nextPrice = Number(
+      input.pricePerPerson ?? input.startingPrice ?? existing.price_per_person
+    );
+    updates.price_per_person = nextPrice;
+    updates.starting_price = Math.round(
+      input.startingPrice ?? input.pricePerPerson ?? existing.starting_price
+    );
+    if (input.priceDisplay === undefined) {
+      updates.price_display = formatPriceByCurrency(nextPrice, nextCurrency);
+    }
+  } else if (input.currency !== undefined && input.priceDisplay === undefined) {
+    updates.price_display = formatPriceByCurrency(
+      Number(existing.price_per_person || existing.starting_price),
+      nextCurrency
+    );
+  }
+  if (input.priceDisplay !== undefined) updates.price_display = input.priceDisplay;
+
+  if (input.shortDescription !== undefined) {
+    updates.short_description = input.shortDescription;
+    if (input.description === undefined)
+      updates.description = input.shortDescription;
+  }
+  if (input.fullDescription !== undefined) {
+    updates.full_description = input.fullDescription;
   }
   if (input.description !== undefined) {
     updates.description = input.description;
@@ -511,10 +637,7 @@ export async function updatePackage(
     if (input.fullDescription === undefined)
       updates.full_description = input.description;
   }
-  if (input.shortDescription !== undefined)
-    updates.short_description = input.shortDescription;
-  if (input.fullDescription !== undefined)
-    updates.full_description = input.fullDescription;
+
   if (input.highlights !== undefined)
     updates.highlights = JSON.stringify(input.highlights);
   if (input.itinerary !== undefined)
@@ -525,22 +648,32 @@ export async function updatePackage(
     updates.inclusions = JSON.stringify(input.inclusions);
   if (input.exclusions !== undefined)
     updates.exclusions = JSON.stringify(input.exclusions);
-  if (input.imageUrl !== undefined) updates.image_url = input.imageUrl;
+  if (input.imageUrl !== undefined) {
+    updates.image_url = input.imageUrl;
+    if (
+      input.imageUrl !== existing.image_url &&
+      input.imagePublicId === undefined
+    ) {
+      updates.image_public_id = null;
+    }
+  }
   if (input.imagePublicId !== undefined)
     updates.image_public_id = input.imagePublicId;
   if (input.imageAlt !== undefined) updates.image_alt = input.imageAlt;
   if (input.isFeatured !== undefined) updates.is_featured = input.isFeatured;
-  if (input.isActive !== undefined) {
+
+  if (input.isPublished !== undefined) {
+    updates.is_published = input.isPublished;
+    updates.is_active = input.isPublished;
+  } else if (input.isActive !== undefined) {
     updates.is_active = input.isActive;
-    if (input.isPublished === undefined) {
-      updates.is_published = input.isActive;
-    }
+    updates.is_published = input.isActive;
   }
-  if (input.isPublished !== undefined) updates.is_published = input.isPublished;
+
   if (input.displayOrder !== undefined)
     updates.display_order = input.displayOrder;
 
-  return withTransaction(async (trx) => {
+  const result = await withTransaction(async (trx) => {
     const [updated] = await trx<PackageRow>("packages")
       .where({ id })
       .update(updates)
@@ -563,11 +696,90 @@ export async function updatePackage(
 
     return mapPackageRow(updated);
   });
+
+  if (
+    existing.image_public_id &&
+    existing.image_public_id !== result.imagePublicId
+  ) {
+    await safeCleanupCloudinaryImage(existing.image_public_id);
+  }
+
+  return result;
 }
 
-export async function deletePackage(id: string): Promise<void> {
-  const deletedCount = await db<PackageRow>("packages").where({ id }).del();
-  if (deletedCount === 0) {
+export async function updatePackageStatus(
+  id: string,
+  input: UpdatePackageStatusBody
+): Promise<PackageDto> {
+  const existing = await db<PackageRow>("packages").where({ id }).first("id");
+  if (!existing) {
     throw new AppError("Tour package not found", 404);
   }
+
+  const updates: Record<string, unknown> = {
+    updated_at: new Date(),
+  };
+
+  if (input.isPublished !== undefined) {
+    updates.is_published = input.isPublished;
+    updates.is_active = input.isPublished;
+  }
+  if (input.isFeatured !== undefined) {
+    updates.is_featured = input.isFeatured;
+  }
+
+  const [updated] = await db<PackageRow>("packages")
+    .where({ id })
+    .update(updates)
+    .returning("*");
+
+  return mapPackageRow(updated);
+}
+
+export async function deletePackage(id: string): Promise<{
+  archived: boolean;
+  package?: PackageDto;
+}> {
+  const outcome = await withTransaction(async (trx) => {
+    const existing = await trx<PackageRow>("packages").where({ id }).first();
+    if (!existing) {
+      throw new AppError("Tour package not found", 404);
+    }
+
+    const bookingRef = await trx("bookings")
+      .where({ package_id: id })
+      .first("id");
+
+    if (bookingRef) {
+      const [archived] = await trx<PackageRow>("packages")
+        .where({ id })
+        .update({
+          is_active: false,
+          is_published: false,
+          is_featured: false,
+          updated_at: new Date(),
+        })
+        .returning("*");
+
+      return {
+        archived: true,
+        package: mapPackageRow(archived),
+        cleanupPublicId: null as string | null,
+      };
+    }
+
+    await trx<PackageRow>("packages").where({ id }).del();
+    return {
+      archived: false,
+      cleanupPublicId: existing.image_public_id,
+    };
+  });
+
+  if (!outcome.archived && outcome.cleanupPublicId) {
+    await safeCleanupCloudinaryImage(outcome.cleanupPublicId);
+  }
+
+  return outcome.package
+    ? { archived: outcome.archived, package: outcome.package }
+    : { archived: outcome.archived };
 }

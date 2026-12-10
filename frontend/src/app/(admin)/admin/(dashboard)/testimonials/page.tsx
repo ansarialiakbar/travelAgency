@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { TestimonialRecord } from "@/types/api";
 import { useAdminUser } from "@/components/admin/admin-shell";
+import { ImageUploader } from "@/components/admin/image-uploader";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ const testimonialFormSchema = z.object({
   trip: z.string().trim().min(2, "Trip name is required"),
   quote: z.string().trim().min(10, "Quote must be at least 10 characters"),
   rating: z.coerce.number().int().min(1).max(5),
+  imageUrl: z.string().trim().nullable().optional(),
   isFeatured: z.boolean(),
   isActive: z.boolean(),
   displayOrder: z.coerce.number().int().min(0),
@@ -48,6 +50,7 @@ interface TestimonialFormState {
   trip: string;
   quote: string;
   rating: string;
+  imageUrl: string;
   isFeatured: boolean;
   isActive: boolean;
   displayOrder: string;
@@ -59,6 +62,7 @@ const EMPTY_FORM: TestimonialFormState = {
   trip: "",
   quote: "",
   rating: "5",
+  imageUrl: "",
   isFeatured: true,
   isActive: true,
   displayOrder: "0",
@@ -147,6 +151,7 @@ export default function AdminTestimonialsPage() {
       trip: item.trip,
       quote: item.quote,
       rating: String(item.rating),
+      imageUrl: item.imageUrl ?? "",
       isFeatured: item.isFeatured,
       isActive: item.isActive,
       displayOrder: String(item.displayOrder),
@@ -159,7 +164,10 @@ export default function AdminTestimonialsPage() {
     event.preventDefault();
     setFormError(null);
 
-    const parsed = testimonialFormSchema.safeParse(form);
+    const parsed = testimonialFormSchema.safeParse({
+      ...form,
+      imageUrl: form.imageUrl.trim() || null,
+    });
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? "Please check all fields");
       return;
@@ -425,6 +433,16 @@ export default function AdminTestimonialsPage() {
                 required
               />
             </div>
+
+            <ImageUploader
+              folder="testimonials"
+              label="Traveller Photo (Optional)"
+              imageUrl={form.imageUrl}
+              placeholder="Optional traveller photo URL or upload to Cloudinary"
+              onImageChange={(url) =>
+                setForm((prev) => ({ ...prev, imageUrl: url }))
+              }
+            />
 
             <div className="flex flex-wrap gap-6 rounded-lg border border-border bg-canvas px-4 py-3">
               <label className="flex items-center gap-2.5 text-sm font-medium">

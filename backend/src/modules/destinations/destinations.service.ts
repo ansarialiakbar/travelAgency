@@ -1,6 +1,7 @@
 import { db } from "../../config/db";
 import { AppError } from "../../middleware/error.middleware";
 import { formatInrAmount, toSlug } from "../../utils/slug";
+import { safeCleanupCloudinaryImage } from "../uploads/uploads.service";
 import type {
   CreateDestinationBody,
   UpdateDestinationBody,
@@ -249,7 +250,15 @@ export async function updateDestination(
   if (input.description !== undefined) updates.description = input.description;
   if (input.highlights !== undefined)
     updates.highlights = JSON.stringify(input.highlights);
-  if (input.imageUrl !== undefined) updates.image_url = input.imageUrl;
+  if (input.imageUrl !== undefined) {
+    updates.image_url = input.imageUrl;
+    if (
+      input.imageUrl !== existing.image_url &&
+      input.imagePublicId === undefined
+    ) {
+      updates.image_public_id = null;
+    }
+  }
   if (input.imagePublicId !== undefined)
     updates.image_public_id = input.imagePublicId;
   if (input.imageAlt !== undefined) updates.image_alt = input.imageAlt;
@@ -276,15 +285,27 @@ export async function updateDestination(
     .update(updates)
     .returning("*");
 
+  if (
+    existing.image_public_id &&
+    existing.image_public_id !== updated.image_public_id
+  ) {
+    await safeCleanupCloudinaryImage(existing.image_public_id);
+  }
+
   return mapDestinationRow(updated);
 }
 
 export async function deleteDestination(id: string): Promise<void> {
-  const deletedCount = await db<DestinationRow>("destinations")
+  const [deleted] = await db<DestinationRow>("destinations")
     .where({ id })
-    .del();
+    .del()
+    .returning(["id", "image_public_id"]);
 
-  if (deletedCount === 0) {
+  if (!deleted) {
     throw new AppError("Destination not found", 404);
+  }
+
+  if (deleted.image_public_id) {
+    await safeCleanupCloudinaryImage(deleted.image_public_id);
   }
 }

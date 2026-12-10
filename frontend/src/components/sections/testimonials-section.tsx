@@ -73,11 +73,21 @@ export async function TestimonialsSection() {
                     </p>
                   </div>
 
-                  <div className="mt-6 border-t border-border-subtle pt-4">
-                    <p className="text-sm font-bold text-navy">{item.name}</p>
-                    <p className="text-xs text-ink-muted">
-                      {item.location} &bull; {item.trip}
-                    </p>
+                  <div className="mt-6 flex items-center gap-3 border-t border-border-subtle pt-4">
+                    {item.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="h-10 w-10 shrink-0 rounded-full border border-border-subtle object-cover"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-navy">{item.name}</p>
+                      <p className="text-xs text-ink-muted">
+                        {item.location} &bull; {item.trip}
+                      </p>
+                    </div>
                   </div>
                 </article>
               ))}

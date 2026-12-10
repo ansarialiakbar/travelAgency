@@ -93,8 +93,9 @@ Authentication uses **PostgreSQL-backed HTTP-only cookies** (`ew_sid`) with CSRF
 - `GET /auth/csrf-token` — Returns session-bound `csrfToken` for `X-CSRF-Token` header
 - `POST /auth/change-password` — Verifies current password via Argon2id, hashes new password, revokes other active sessions, and regenerates session ID
 - `GET/POST/PATCH/DELETE /admin/destinations`
-- `GET/POST/PATCH/DELETE /admin/packages`
+- `GET/POST/PATCH/DELETE /admin/packages` & `PATCH /admin/packages/:id/status` (admin list supports `?search=`, `?destinationId=`, `?status=all|published|unpublished`, `?sortBy=displayOrder|createdAt|price|title`, `?sortOrder=asc|desc`, `?page=`, `?limit=`; `DELETE` automatically archives/unpublishes packages referenced by `bookings`)
 - `GET/POST/PATCH/DELETE /admin/testimonials`
 - `GET/PATCH /admin/settings`
 - `GET/PATCH/DELETE /admin/enquiries` & `GET /admin/enquiries/stats`
-- `POST/DELETE /admin/uploads` (Cloudinary)
+- `POST /admin/uploads` — Authenticated `multipart/form-data` upload (`image` file max 5 MB: JPEG, PNG, WebP, or AVIF; `folder` enum: `"destinations" | "packages" | "itineraries" | "testimonials" | "branding" | "general"`). Returns `{ url, publicId, width, height, format, bytes }`.
+- `DELETE /admin/uploads` — Authenticated Cloudinary asset deletion (`{ publicId }` scoped under `CLOUDINARY_FOLDER/`). Destinations and packages also perform best-effort automatic cleanup of replaced or permanently deleted `image_public_id` assets.

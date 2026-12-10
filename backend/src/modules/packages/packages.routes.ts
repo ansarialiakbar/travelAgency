@@ -9,12 +9,14 @@ import {
   listAdminPackagesHandler,
   listPublicPackagesHandler,
   updatePackageHandler,
+  updatePackageStatusHandler,
 } from "./packages.controller";
 import {
   createPackageBodySchema,
   listAdminPackagesQuerySchema,
   listPublicPackagesQuerySchema,
   updatePackageBodySchema,
+  updatePackageStatusBodySchema,
 } from "./packages.schema";
 
 export const publicPackagesRouter = Router();
@@ -52,6 +54,14 @@ adminPackagesRouter.patch(
     body: updatePackageBodySchema,
   }),
   updatePackageHandler
+);
+adminPackagesRouter.patch(
+  "/:id/status",
+  validateRequest({
+    params: uuidParamSchema,
+    body: updatePackageStatusBodySchema,
+  }),
+  updatePackageStatusHandler
 );
 adminPackagesRouter.delete(
   "/:id",

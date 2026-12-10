@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, Clock, MapPin, X } from "lucide-react";
@@ -11,6 +10,7 @@ import {
 } from "@/lib/public-api";
 import { buildPackageEnquiryMessage } from "@/lib/whatsapp";
 import { EnquiryForm } from "@/components/ui/enquiry-form";
+import { PackageGallery } from "@/components/ui/package-gallery";
 import {
   CardGridSkeleton,
   PublicErrorState,
@@ -96,14 +96,12 @@ async function PackageDetailContent({
 
         {/* Hero Summary */}
         <div className="mt-5 grid gap-8 rounded-2xl border border-border-subtle bg-surface p-6 shadow-xs lg:grid-cols-12 lg:p-8">
-          <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-slate-100 lg:col-span-6">
-            <Image
-              src={pkg.imageUrl}
-              alt={pkg.imageAlt}
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
+          <div className="lg:col-span-6">
+            <PackageGallery
+              coverImage={pkg.imageUrl}
+              coverAlt={pkg.imageAlt}
+              gallery={pkg.gallery}
+              packageName={pkg.title ?? pkg.name}
             />
           </div>
 
@@ -190,6 +188,16 @@ async function PackageDetailContent({
                       <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
                         {item.description}
                       </p>
+                      {item.imageUrl && (
+                        <div className="mt-3 overflow-hidden rounded-lg border border-border-subtle bg-surface">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.imageUrl}
+                            alt={`Day ${item.day}: ${item.title}`}
+                            className="h-44 w-full object-cover sm:h-52"
+                          />
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ol>

@@ -1,9 +1,18 @@
 import { z } from "zod";
 
+export const UPLOAD_FOLDERS = [
+  "destinations",
+  "packages",
+  "itineraries",
+  "testimonials",
+  "branding",
+  "general",
+] as const;
+
+export type UploadFolder = (typeof UPLOAD_FOLDERS)[number];
+
 export const uploadImageBodySchema = z.object({
-  folder: z
-    .enum(["destinations", "packages", "general"])
-    .default("general"),
+  folder: z.enum(UPLOAD_FOLDERS).default("general"),
 });
 
 export const deleteImageBodySchema = z.object({

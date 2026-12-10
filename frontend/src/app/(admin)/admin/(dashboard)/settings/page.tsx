@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { SiteSettingsRecord } from "@/types/api";
 import { useAdminUser } from "@/components/admin/admin-shell";
+import { ImageUploader } from "@/components/admin/image-uploader";
 import { StatusBanner } from "@/components/admin/status-banner";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ const settingsFormSchema = z.object({
     .string()
     .trim()
     .min(10, "Description must be at least 10 characters"),
+  logoUrl: z.string().trim().nullable().optional(),
   whatsappNumber: z
     .string()
     .trim()
@@ -45,6 +47,7 @@ interface SettingsFormState {
   agencyName: string;
   tagline: string;
   description: string;
+  logoUrl: string;
   whatsappNumber: string;
   phoneDisplay: string;
   email: string;
@@ -59,6 +62,7 @@ export default function AdminSettingsPage() {
     agencyName: "",
     tagline: "",
     description: "",
+    logoUrl: "",
     whatsappNumber: "",
     phoneDisplay: "",
     email: "",
@@ -85,6 +89,7 @@ export default function AdminSettingsPage() {
           agencyName: s.agencyName,
           tagline: s.tagline,
           description: s.description,
+          logoUrl: s.logoUrl ?? "",
           whatsappNumber: s.whatsappNumber,
           phoneDisplay: s.phoneDisplay,
           email: s.email,
@@ -116,6 +121,7 @@ export default function AdminSettingsPage() {
 
     const parsed = settingsFormSchema.safeParse({
       ...form,
+      logoUrl: form.logoUrl.trim() || null,
       demoNotice: form.demoNotice.trim() || null,
     });
 
@@ -273,6 +279,16 @@ export default function AdminSettingsPage() {
                 required
               />
             </div>
+
+            <ImageUploader
+              folder="branding"
+              label="Agency Logo (Optional)"
+              imageUrl={form.logoUrl}
+              placeholder="Optional logo URL or upload to Cloudinary"
+              onImageChange={(url) =>
+                setForm((prev) => ({ ...prev, logoUrl: url }))
+              }
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="set-description">Agency Description *</Label>

@@ -5,7 +5,7 @@ import { Navbar } from "@/components/layout/navbar";
 
 async function DynamicNavbar() {
   const { settings } = await fetchPublicSettings();
-  return <Navbar agencyName={settings.agencyName} />;
+  return <Navbar agencyName={settings.agencyName} logoUrl={settings.logoUrl} />;
 }
 
 async function DynamicFooter() {

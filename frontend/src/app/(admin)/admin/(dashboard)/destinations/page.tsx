@@ -478,7 +478,9 @@ export default function AdminDestinationsPage() {
 
             <ImageUploader
               folder="destinations"
+              label="Destination Image *"
               imageUrl={form.imageUrl}
+              imagePublicId={form.imagePublicId}
               onImageChange={(url, publicId) =>
                 setForm((prev) => ({
                   ...prev,

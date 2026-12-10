@@ -7,8 +7,10 @@ import { SITE_CONFIG } from "@/lib/config";
 
 export function Navbar({
   agencyName = SITE_CONFIG.agencyName,
+  logoUrl,
 }: {
   agencyName?: string;
+  logoUrl?: string | null;
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -23,9 +25,18 @@ export function Navbar({
           onClick={closeMenu}
           className="flex items-center gap-2.5 text-navy transition-opacity hover:opacity-90"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-white">
-            <Compass className="h-5 w-5 text-teal-soft" aria-hidden="true" />
-          </span>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt={`${agencyName} logo`}
+              className="h-9 w-9 rounded-lg border border-border-subtle bg-white object-contain p-0.5"
+            />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-white">
+              <Compass className="h-5 w-5 text-teal-soft" aria-hidden="true" />
+            </span>
+          )}
           <span className="text-lg font-bold tracking-tight text-navy">
             {agencyName}
           </span>
