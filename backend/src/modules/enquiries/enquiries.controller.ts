@@ -1,15 +1,19 @@
 import type { NextFunction, Request, Response } from "express";
 import type {
   CreateEnquiryBody,
+  CreateEnquiryNoteBody,
   ListAdminEnquiriesQuery,
   UpdateEnquiryBody,
 } from "./enquiries.schema";
 import {
+  addEnquiryNote,
   createEnquiry,
   deleteAdminEnquiry,
   getAdminEnquiryById,
   getAdminEnquiryStats,
   listAdminEnquiries,
+  listAssignableAdmins,
+  listEnquiryNotes,
   updateAdminEnquiry,
 } from "./enquiries.service";
 
@@ -33,8 +37,8 @@ export async function listAdminEnquiriesHandler(
 ): Promise<void> {
   try {
     const query = req.query as unknown as ListAdminEnquiriesQuery;
-    const enquiries = await listAdminEnquiries(query);
-    res.status(200).json({ status: "ok", enquiries });
+    const { enquiries, meta } = await listAdminEnquiries(query);
+    res.status(200).json({ status: "ok", enquiries, meta });
   } catch (err) {
     next(err);
   }
@@ -48,6 +52,19 @@ export async function getAdminEnquiryStatsHandler(
   try {
     const stats = await getAdminEnquiryStats();
     res.status(200).json({ status: "ok", stats });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listAssignableAdminsHandler(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const admins = await listAssignableAdmins();
+    res.status(200).json({ status: "ok", admins });
   } catch (err) {
     next(err);
   }
@@ -93,6 +110,36 @@ export async function deleteAdminEnquiryHandler(
       status: "ok",
       message: "Enquiry deleted successfully",
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listEnquiryNotesHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const notes = await listEnquiryNotes(req.params.id);
+    res.status(200).json({ status: "ok", notes });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function addEnquiryNoteHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const note = await addEnquiryNote(
+      req.params.id,
+      req.currentUser!.id,
+      req.body as CreateEnquiryNoteBody
+    );
+    res.status(201).json({ status: "ok", note });
   } catch (err) {
     next(err);
   }

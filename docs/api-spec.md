@@ -80,7 +80,7 @@ Returns public agency details, hero/about copy, contact info, WhatsApp number, a
 ## Enquiries (`/enquiries`)
 
 ### `POST /enquiries`
-Submits a public trip enquiry (rate-limited: 15 requests per 15 minutes per IP). Validates Indian 10-digit mobile number, non-past `travelDate` (`YYYY-MM-DD`), `travellers` (`1–50`), and optional `packageId`.
+Submits a public trip enquiry (rate-limited: 15 requests per 15 minutes per IP, with honeypot spam check). Validates Indian 10-digit mobile number, optional `email`, non-past `travelDate` (`YYYY-MM-DD`), `travellers` (`1–50`), and optional `packageId` / `destinationId`. Inside a database transaction, deduplicates/creates a customer record by normalized phone, generates a unique `enquiryReference`, sets initial `status: "new"`, and returns a public receipt without internal notes.
 
 ---
 
@@ -96,6 +96,9 @@ Authentication uses **PostgreSQL-backed HTTP-only cookies** (`ew_sid`) with CSRF
 - `GET/POST/PATCH/DELETE /admin/packages` & `PATCH /admin/packages/:id/status` (admin list supports `?search=`, `?destinationId=`, `?status=all|published|unpublished`, `?sortBy=displayOrder|createdAt|price|title`, `?sortOrder=asc|desc`, `?page=`, `?limit=`; `DELETE` automatically archives/unpublishes packages referenced by `bookings`)
 - `GET/POST/PATCH/DELETE /admin/testimonials`
 - `GET/PATCH /admin/settings`
-- `GET/PATCH/DELETE /admin/enquiries` & `GET /admin/enquiries/stats`
+- `GET /admin/enquiries` — Supports `?status=new|contacted|follow_up|quoted|converted|cancelled|closed`, `?search=`, `?dateFrom=YYYY-MM-DD`, `?dateTo=YYYY-MM-DD`, `?assignedAdminId=`, `?page=`, `?limit=`
+- `GET /admin/enquiries/stats` & `GET /admin/enquiries/assignees`
+- `GET/PATCH/DELETE /admin/enquiries/:id` & `GET/POST /admin/enquiries/:id/notes`
+- `GET /admin/customers`, `GET /admin/customers/:id`, `GET /admin/customers/:id/history`, `PATCH /admin/customers/:id` — Deduplicated Customer CRM listing, profile & internal notes updates, enquiry history, and booking history
 - `POST /admin/uploads` — Authenticated `multipart/form-data` upload (`image` file max 5 MB: JPEG, PNG, WebP, or AVIF; `folder` enum: `"destinations" | "packages" | "itineraries" | "testimonials" | "branding" | "general"`). Returns `{ url, publicId, width, height, format, bytes }`.
 - `DELETE /admin/uploads` — Authenticated Cloudinary asset deletion (`{ publicId }` scoped under `CLOUDINARY_FOLDER/`). Destinations and packages also perform best-effort automatic cleanup of replaced or permanently deleted `image_public_id` assets.

@@ -64,6 +64,7 @@ export function buildContactEnquiryMessage(
     "",
     `*Full Name:* ${data.fullName.trim()}`,
     `*Mobile Number:* ${data.mobileNumber.trim()}`,
+    ...(data.email?.trim() ? [`*Email:* ${data.email.trim()}`] : []),
     `*Destination:* ${data.destination.trim()}`,
     `*Preferred Travel Date:* ${data.travelDate}`,
     `*Number of Travellers:* ${data.travellers}`,

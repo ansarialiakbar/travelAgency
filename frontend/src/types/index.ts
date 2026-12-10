@@ -48,6 +48,7 @@ export interface Testimonial {
 export interface EnquiryFormData {
   fullName: string;
   mobileNumber: string;
+  email?: string;
   destination: string;
   travelDate: string;
   travellers: string;

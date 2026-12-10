@@ -83,14 +83,27 @@ export interface PaginationMeta {
   totalPages: number;
 }
 
-export type EnquiryStatus = "new" | "contacted" | "quoted" | "closed";
+export type EnquiryStatus =
+  | "new"
+  | "contacted"
+  | "follow_up"
+  | "quoted"
+  | "converted"
+  | "cancelled"
+  | "closed";
 
 export interface EnquiryRecord {
   id: string;
+  enquiryReference: string;
+  customerId: string | null;
+  destinationId: string | null;
   packageId: string | null;
   packageName: string | null;
+  assignedAdminId: string | null;
+  assignedAdminName: string | null;
   fullName: string;
   mobileNumber: string;
+  email: string | null;
   destination: string;
   travelDate: string;
   travellers: number;
@@ -101,12 +114,96 @@ export interface EnquiryRecord {
   updatedAt: string;
 }
 
+export interface EnquiryNoteRecord {
+  id: string;
+  enquiryId: string;
+  adminId: string;
+  adminName: string;
+  adminEmail: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface EnquiryDetailRecord extends EnquiryRecord {
+  customer: {
+    id: string;
+    fullName: string;
+    phone: string;
+    email: string | null;
+  } | null;
+  assignedAdmin: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+  notes: EnquiryNoteRecord[];
+}
+
+export interface AssignableAdminRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
 export interface EnquiryStats {
   total: number;
   new: number;
   contacted: number;
+  follow_up: number;
   quoted: number;
+  converted: number;
+  cancelled: number;
   closed: number;
+}
+
+export interface CustomerRecord {
+  id: string;
+  fullName: string;
+  email: string | null;
+  phone: string;
+  internalNotes: string | null;
+  enquiryCount: number;
+  bookingCount: number;
+  lastEnquiryAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerEnquiryHistoryItem {
+  id: string;
+  enquiryReference: string;
+  destination: string;
+  packageId: string | null;
+  packageName: string | null;
+  travelDate: string;
+  travellers: number;
+  status: EnquiryStatus;
+  assignedAdminName: string | null;
+  createdAt: string;
+}
+
+export interface CustomerBookingHistoryItem {
+  id: string;
+  bookingReference: string;
+  enquiryId: string | null;
+  packageId: string;
+  packageName: string;
+  travelStartDate: string;
+  travelEndDate: string;
+  travellers: number;
+  agreedTotalAmount: number;
+  currency: string;
+  status: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CustomerDetailResponse {
+  status: "ok";
+  customer: CustomerRecord;
+  enquiries: CustomerEnquiryHistoryItem[];
+  bookings: CustomerBookingHistoryItem[];
 }
 
 export interface TestimonialRecord {

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAdmin, requireAuth } from "../middleware/auth.middleware";
 import { authRouter } from "../modules/auth/auth.routes";
+import { adminCustomersRouter } from "../modules/customers/customers.routes";
 import {
   adminDestinationsRouter,
   publicDestinationsRouter,
@@ -42,3 +43,4 @@ v1Router.use("/admin/testimonials", requireAuth, requireAdmin, adminTestimonials
 v1Router.use("/admin/settings", requireAuth, requireAdmin, adminSettingsRouter);
 v1Router.use("/admin/uploads", requireAuth, requireAdmin, adminUploadsRouter);
 v1Router.use("/admin/enquiries", requireAuth, requireAdmin, adminEnquiriesRouter);
+v1Router.use("/admin/customers", requireAuth, requireAdmin, adminCustomersRouter);

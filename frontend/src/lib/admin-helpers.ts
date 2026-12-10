@@ -6,17 +6,22 @@ export const ENQUIRY_STATUS_OPTIONS: Array<{
 }> = [
   { value: "new", label: "New" },
   { value: "contacted", label: "Contacted" },
+  { value: "follow_up", label: "Follow-up" },
   { value: "quoted", label: "Quoted" },
-  { value: "closed", label: "Closed" },
+  { value: "converted", label: "Converted" },
+  { value: "cancelled", label: "Cancelled" },
 ];
 
 export const ENQUIRY_STATUS_BADGE_VARIANT: Record<
   EnquiryStatus,
-  "warning" | "default" | "success" | "secondary"
+  "warning" | "default" | "success" | "secondary" | "destructive"
 > = {
   new: "warning",
   contacted: "default",
+  follow_up: "warning",
   quoted: "success",
+  converted: "success",
+  cancelled: "destructive",
   closed: "secondary",
 };
 

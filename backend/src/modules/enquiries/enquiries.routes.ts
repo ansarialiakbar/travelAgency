@@ -3,15 +3,19 @@ import rateLimit from "express-rate-limit";
 import { validateRequest } from "../../middleware/validate.middleware";
 import { uuidParamSchema } from "../../utils/schemas";
 import {
+  addEnquiryNoteHandler,
   createEnquiryHandler,
   deleteAdminEnquiryHandler,
   getAdminEnquiryByIdHandler,
   getAdminEnquiryStatsHandler,
   listAdminEnquiriesHandler,
+  listAssignableAdminsHandler,
+  listEnquiryNotesHandler,
   updateAdminEnquiryHandler,
 } from "./enquiries.controller";
 import {
   createEnquiryBodySchema,
+  createEnquiryNoteBodySchema,
   listAdminEnquiriesQuerySchema,
   updateEnquiryBodySchema,
 } from "./enquiries.schema";
@@ -38,6 +42,7 @@ publicEnquiriesRouter.post(
 
 export const adminEnquiriesRouter = Router();
 adminEnquiriesRouter.get("/stats", getAdminEnquiryStatsHandler);
+adminEnquiriesRouter.get("/assignees", listAssignableAdminsHandler);
 adminEnquiriesRouter.get(
   "/",
   validateRequest({ query: listAdminEnquiriesQuerySchema }),
@@ -60,4 +65,17 @@ adminEnquiriesRouter.delete(
   "/:id",
   validateRequest({ params: uuidParamSchema }),
   deleteAdminEnquiryHandler
+);
+adminEnquiriesRouter.get(
+  "/:id/notes",
+  validateRequest({ params: uuidParamSchema }),
+  listEnquiryNotesHandler
+);
+adminEnquiriesRouter.post(
+  "/:id/notes",
+  validateRequest({
+    params: uuidParamSchema,
+    body: createEnquiryNoteBodySchema,
+  }),
+  addEnquiryNoteHandler
 );

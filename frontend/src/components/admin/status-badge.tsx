@@ -3,7 +3,10 @@ import { Badge } from "@/components/ui/badge";
 type KnownStatus =
   | "new"
   | "contacted"
+  | "follow_up"
   | "quoted"
+  | "converted"
+  | "cancelled"
   | "closed"
   | "active"
   | "published"
@@ -12,7 +15,6 @@ type KnownStatus =
   | "featured"
   | "pending"
   | "confirmed"
-  | "cancelled"
   | "completed";
 
 const STATUS_STYLE_MAP: Record<
@@ -21,7 +23,9 @@ const STATUS_STYLE_MAP: Record<
 > = {
   new: { variant: "warning", label: "New" },
   contacted: { variant: "default", label: "Contacted" },
+  follow_up: { variant: "warning", label: "Follow-up" },
   quoted: { variant: "success", label: "Quoted" },
+  converted: { variant: "success", label: "Converted" },
   closed: { variant: "secondary", label: "Closed" },
   active: { variant: "success", label: "Active" },
   published: { variant: "success", label: "Published" },

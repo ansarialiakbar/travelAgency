@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   createContext,
   useContext,
   useEffect,
@@ -102,23 +103,38 @@ export function AdminShell({ children }: { children: ReactNode }) {
           !isVerified && "invisible pointer-events-none select-none"
         )}
       >
-        <AdminSidebar
-          user={user}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-          mobileOpen={mobileNavOpen}
-          onCloseMobile={() => setMobileNavOpen(false)}
-          onLogout={handleLogout}
-          loggingOut={loggingOut}
-        />
+        <Suspense fallback={<div className="hidden w-64 shrink-0 border-r border-border bg-navy lg:block" />}>
+          <AdminSidebar
+            user={user}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+            mobileOpen={mobileNavOpen}
+            onCloseMobile={() => setMobileNavOpen(false)}
+            onLogout={handleLogout}
+            loggingOut={loggingOut}
+          />
+        </Suspense>
 
         <div className="flex flex-1 flex-col min-w-0">
-          <AdminHeader
-            user={user}
-            newEnquiriesCount={newEnquiriesCount}
-            onOpenMobileMenu={() => setMobileNavOpen(true)}
-          />
-          <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+          <Suspense fallback={<header className="sticky top-0 z-30 h-16 border-b border-border bg-surface" />}>
+            <AdminHeader
+              user={user}
+              newEnquiriesCount={newEnquiriesCount}
+              onOpenMobileMenu={() => setMobileNavOpen(true)}
+            />
+          </Suspense>
+          <main className="flex-1 p-4 sm:p-6 lg:p-8">
+            <Suspense
+              fallback={
+                <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin text-teal" />
+                  <span>Loading page...</span>
+                </div>
+              }
+            >
+              {children}
+            </Suspense>
+          </main>
         </div>
       </div>
     </AdminAuthContext.Provider>

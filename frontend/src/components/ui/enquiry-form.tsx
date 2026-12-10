@@ -77,6 +77,14 @@ function validateForm(data: EnquiryFormData): FormErrors {
     errors.mobileNumber = mobileCheck.error;
   }
 
+  if (
+    data.email &&
+    data.email.trim().length > 0 &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())
+  ) {
+    errors.email = "Please enter a valid email address.";
+  }
+
   if (!data.destination.trim()) {
     errors.destination = "Please select a destination.";
   }
@@ -111,15 +119,18 @@ export function EnquiryForm({
   const [formData, setFormData] = useState<EnquiryFormData>({
     fullName: "",
     mobileNumber: "",
+    email: "",
     destination: defaultDestination,
     travelDate: "",
     travellers: "2",
     message: packageName ? `Interested in ${packageName}` : "",
   });
+  const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [savedToDb, setSavedToDb] = useState(false);
+  const [enquiryReference, setEnquiryReference] = useState<string | null>(null);
   const [preparedWhatsAppUrl, setPreparedWhatsAppUrl] = useState<string | null>(
     null
   );
@@ -138,6 +149,7 @@ export function EnquiryForm({
     if (preparedWhatsAppUrl) {
       setPreparedWhatsAppUrl(null);
       setSavedToDb(false);
+      setEnquiryReference(null);
     }
     if (submitError) {
       setSubmitError(null);
@@ -164,23 +176,34 @@ export function EnquiryForm({
         packageId
       );
 
+    const matchedDestination = destinationOptions.find(
+      (d) => d.name.toLowerCase() === formData.destination.trim().toLowerCase()
+    );
+
     setSubmitting(true);
     try {
-      await apiRequest("/enquiries", {
+      const response = await apiRequest<{
+        status: "ok";
+        enquiry?: { enquiryReference?: string };
+      }>("/enquiries", {
         method: "POST",
         body: JSON.stringify({
           packageId: isUuid ? packageId : null,
+          destinationId: matchedDestination?.id ?? null,
           fullName: formData.fullName.trim(),
           mobileNumber: formData.mobileNumber.trim(),
+          email: formData.email?.trim() || null,
           destination: formData.destination.trim(),
           travelDate: formData.travelDate,
           travellers: Number(formData.travellers),
           message: formData.message.trim() || null,
+          website: honeypot,
         }),
       });
 
       setErrors({});
       setSavedToDb(true);
+      setEnquiryReference(response.enquiry?.enquiryReference ?? null);
       setPreparedWhatsAppUrl(whatsappUrl);
       openWhatsAppChat(message, whatsappNumber);
     } catch (err) {
@@ -348,8 +371,35 @@ export function EnquiryForm({
           )}
         </div>
 
+        {/* Email Address (Optional) */}
+        <div>
+          <label htmlFor="email" className="block text-sm font-medium text-navy">
+            Email Address <span className="text-xs font-normal text-ink-muted">(Optional)</span>
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="e.g. priya@example.com"
+            value={formData.email ?? ""}
+            onChange={(e) => handleFieldChange("email", e.target.value)}
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "email-error" : undefined}
+            className={`${inputBaseClass} ${
+              errors.email ? "border-red-500" : "border-border-subtle"
+            }`}
+          />
+          {errors.email && (
+            <p id="email-error" className="mt-1.5 flex items-center gap-1 text-xs text-red-600">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {errors.email}
+            </p>
+          )}
+        </div>
+
         {/* Number of Travellers */}
-        <div className="sm:col-span-2">
+        <div>
           <label htmlFor="travellers" className="block text-sm font-medium text-navy">
             Number of Travellers <span className="text-red-600">*</span>
           </label>
@@ -373,6 +423,20 @@ export function EnquiryForm({
               {errors.travellers}
             </p>
           )}
+        </div>
+
+        {/* Honeypot anti-spam trap */}
+        <div className="sr-only" aria-hidden="true">
+          <label htmlFor="website">Website</label>
+          <input
+            id="website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+          />
         </div>
 
         {/* Additional Message */}
@@ -429,6 +493,11 @@ export function EnquiryForm({
               ? "Enquiry received & WhatsApp chat prepared"
               : "WhatsApp chat prepared"}
           </p>
+          {enquiryReference && (
+            <p className="mt-1 text-xs font-semibold text-teal-dark">
+              Enquiry Reference: <span className="font-mono">{enquiryReference}</span>
+            </p>
+          )}
           <p className="mt-1 text-xs leading-relaxed text-ink">
             WhatsApp should now open in a new tab with your enquiry details
             prefilled. Please review the message and press Send in WhatsApp.
