@@ -4,10 +4,33 @@ import { env } from "../config/env";
 
 const migrationsDir = path.resolve(__dirname, "migrations");
 const seedsDir = path.resolve(__dirname, "seeds");
+const runtimeExtension = path.extname(__filename) === ".ts" ? "ts" : "js";
+
+export function resolvePostgresSslConfig():
+  | false
+  | { rejectUnauthorized: boolean } {
+  if (env.DATABASE_SSL === "false") {
+    return false;
+  }
+  if (env.DATABASE_SSL === "true") {
+    return { rejectUnauthorized: false };
+  }
+  const requiresSslFromUrl =
+    env.DATABASE_URL.includes("sslmode=require") ||
+    env.DATABASE_URL.includes("ssl=true");
+  if (env.NODE_ENV === "production" || requiresSslFromUrl) {
+    return { rejectUnauthorized: false };
+  }
+  return false;
+}
+
+const sslConfig = resolvePostgresSslConfig();
 
 const baseConfig: Knex.Config = {
   client: "pg",
-  connection: env.DATABASE_URL,
+  connection: sslConfig
+    ? { connectionString: env.DATABASE_URL, ssl: sslConfig }
+    : env.DATABASE_URL,
   pool: {
     min: 2,
     max: 10,
@@ -15,11 +38,13 @@ const baseConfig: Knex.Config = {
   migrations: {
     directory: migrationsDir,
     tableName: "knex_migrations",
-    extension: "ts",
+    extension: runtimeExtension,
+    loadExtensions: [`.${runtimeExtension}`],
   },
   seeds: {
     directory: seedsDir,
-    extension: "ts",
+    extension: runtimeExtension,
+    loadExtensions: [`.${runtimeExtension}`],
   },
 };
 

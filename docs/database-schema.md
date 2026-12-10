@@ -10,7 +10,7 @@ Stores admin/staff accounts for dashboard authentication.
 - `name` (`varchar(120)`)
 - `email` (`varchar(255)`, unique)
 - `password_hash` (`text`, Argon2id)
-- `role` (`varchar(32)`, default `'admin'`)
+- `role` (`varchar(32)`, `'owner' | 'staff'` — legacy `'admin'` migrated to `'owner'`)
 - `is_active` (`boolean`, default `true`)
 - `created_at`, `updated_at` (`timestamptz`)
 
@@ -78,7 +78,9 @@ Customer trip enquiries submitted via the public form.
 - `destination_id` (`uuid`, FK -> `destinations.id`, `ON DELETE SET NULL`, nullable)
 - `assigned_admin_id` (`uuid`, FK -> `users.id`, `ON DELETE SET NULL`, nullable)
 - `full_name` (`varchar(120)`)
+- `enquiry_reference` (`varchar(40)`, unique, e.g. `ENQ-YYYYMMDD-XXXXXX`)
 - `mobile_number` (`varchar(20)`)
+- `email` (`varchar(255)`, nullable)
 - `destination` (`varchar(150)`)
 - `travel_date` (`date`)
 - `travellers` (`integer`)
@@ -141,6 +143,23 @@ Centralized agency configuration (name, contact, hero/about copy, WhatsApp numbe
 - `about_description`, `hero_title`, `hero_description`, `social_links` (`jsonb`)
 - `demo_notice` (`text`, nullable)
 - `created_at`, `updated_at` (`timestamptz`)
+
+### 13. `booking_reference_counters`
+Atomic yearly counter for collision-safe sequential booking references (`EWT-YYYY-NNNN`).
+- `year` (`integer`, PK)
+- `last_seq` (`integer`, default `0`)
+- `updated_at` (`timestamp`)
+
+### 14. `notifications`
+In-app notification feed scoped to Owners (`recipient_user_id IS NULL`) or assigned Staff users.
+- `id` (`uuid`, PK)
+- `recipient_user_id` (`uuid`, FK -> `users.id`, `ON DELETE CASCADE`, nullable)
+- `type` (`varchar(50)`: `'new_enquiry' | 'enquiry_assigned' | 'booking_created'`)
+- `title` (`varchar(200)`)
+- `message` (`text`)
+- `link` (`varchar(255)`, nullable)
+- `is_read` (`boolean`, default `false`)
+- `created_at` (`timestamp`)
 
 ## Knex Commands (`backend/`)
 

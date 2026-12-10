@@ -16,7 +16,20 @@ const envSchema = z
       .enum(["development", "test", "production"])
       .default("development"),
     PORT: z.coerce.number().int().positive().default(4000),
-    FRONTEND_URL: z.string().url().default("http://localhost:3000"),
+    FRONTEND_URL: z
+      .string()
+      .trim()
+      .min(1)
+      .default("http://localhost:3000")
+      .refine(
+        (val) =>
+          val
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .every((origin) => z.string().url().safeParse(origin).success),
+        "FRONTEND_URL must contain one or more valid URLs (comma-separated)"
+      ),
     DATABASE_URL: z
       .string()
       .min(1, "DATABASE_URL is required")
@@ -25,6 +38,7 @@ const envSchema = z
           val.startsWith("postgres://") || val.startsWith("postgresql://"),
         "DATABASE_URL must be a valid PostgreSQL connection string"
       ),
+    DATABASE_SSL: z.enum(["auto", "true", "false"]).default("auto"),
     SESSION_SECRET: z.string().min(32).default(DEV_SESSION_SECRET),
     SEED_ADMIN_EMAIL: z
       .string()

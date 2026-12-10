@@ -14,10 +14,14 @@ if (env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
 
+const allowedCorsOrigins = env.FRONTEND_URL.split(",")
+  .map((item) => item.trim())
+  .filter(Boolean);
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.FRONTEND_URL,
+    origin: allowedCorsOrigins.length === 1 ? allowedCorsOrigins[0] : allowedCorsOrigins,
     credentials: true,
   })
 );
